@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -44,6 +45,7 @@ type BookingClientProps = {
   username: string;
   eventSlug: string;
   questions: BookingQuestion[];
+  embed?: boolean;
 };
 
 type AvailableSlot = {
@@ -115,6 +117,7 @@ export default function PublicBookingPage({
   username,
   eventSlug,
   questions,
+  embed = false,
 }: BookingClientProps) {
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
@@ -134,6 +137,7 @@ export default function PublicBookingPage({
   const [bookingError, setBookingError] = useState("");
   const [bookingId, setBookingId] = useState("");
   const [manageToken, setManageToken] = useState("");
+  const [meetingUrl, setMeetingUrl] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
   const visitorTimezone = useMemo(
@@ -290,6 +294,7 @@ export default function PublicBookingPage({
 
       setBookingId(result.bookingId);
       setManageToken(result.manageToken);
+      setMeetingUrl(result.meetingUrl ?? "");
       setSubmitted(true);
     } catch (err) {
       console.error("Booking submission failed:", err);
@@ -307,9 +312,9 @@ export default function PublicBookingPage({
   const hostName = event.hostName || event.hostUsername;
 
   return (
-    <main className="min-h-screen bg-[#f8f9fb] px-3 py-6 text-slate-900 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex items-center justify-between px-1">
+    <main className={`min-h-screen text-slate-900 ${embed ? "bg-transparent p-0" : "bg-[#f8f9fb] px-3 py-6 sm:px-6 sm:py-10"}`}>
+      <div className={embed ? "w-full" : "mx-auto max-w-6xl"}>
+        {!embed && <div className="mb-6 flex items-center justify-between px-1">
           <a
             href={`/${username}/${eventSlug}`}
             className="flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-800"
@@ -324,7 +329,7 @@ export default function PublicBookingPage({
             <ShieldCheck size={14} />
             Secure booking
           </span>
-        </div>
+        </div>}
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_40px_rgba(15,23,42,0.05)]">
           <div className="grid md:grid-cols-[310px_minmax(0,1fr)]">
@@ -475,6 +480,42 @@ export default function PublicBookingPage({
                       <p className="mt-1 break-all font-mono text-sm text-slate-800">
                         {bookingId}
                       </p>
+                    </div>
+                  )}
+
+                  {meetingUrl && (
+                    <div className="mt-5 w-full max-w-md rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-left">
+                      <div className="flex items-center gap-2">
+                        <Video size={20} className="text-emerald-700" />
+                        <h3 className="font-semibold text-emerald-900">
+                          Your Google Meet link is ready
+                        </h3>
+                      </div>
+
+                      <p className="mt-2 text-sm text-emerald-800">
+                        Join your meeting using the link below.
+                      </p>
+
+                      <a
+                        href={meetingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                      >
+                        <Video size={17} />
+                        Join Google Meet
+                        <ArrowRight size={16} />
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(meetingUrl);
+                        }}
+                        className="mt-3 w-full rounded-lg border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        Copy meeting link
+                      </button>
                     </div>
                   )}
 
@@ -1019,10 +1060,14 @@ export default function PublicBookingPage({
           </div>
         </div>
 
-        <p className="mt-5 text-center text-xs text-slate-400">
-          Scheduling made simple.
-        </p>
+        {!embed && (
+          <p className="mt-5 text-center text-xs text-slate-400">
+            Scheduling made simple.
+          </p>
+        )}
       </div>
     </main>
   );
 }
+
+

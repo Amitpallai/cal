@@ -85,3 +85,32 @@ export async function setGoogleCalendarSync(
     return { success: false, error: "Unable to update calendar settings." };
   }
 }
+
+export async function disconnectZoom() {
+  try {
+    const user = await getOrCreateDbUser();
+
+    if (!user) {
+      return { success: false, error: "Please sign in again." };
+    }
+
+    const result = await prisma.zoomConnection.deleteMany({
+      where: {
+        userId: user.id,
+      },
+    });
+
+    if (result.count === 0) {
+      return { success: false, error: "Zoom connection not found." };
+    }
+
+    revalidatePath("/settings/calendar");
+    return { success: true };
+  } catch (error) {
+    console.error("Disconnect Zoom error:", error);
+    return {
+      success: false,
+      error: "Unable to disconnect Zoom.",
+    };
+  }
+}

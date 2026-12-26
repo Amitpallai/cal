@@ -45,6 +45,20 @@ enum TeamInvitationStatus {
   EXPIRED
 }
 
+enum WorkflowTrigger {
+  BOOKING_CREATED
+  BOOKING_CONFIRMED
+  BOOKING_REJECTED
+  BOOKING_CANCELLED
+  BOOKING_RESCHEDULED
+}
+
+enum WorkflowRunStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
 model User {
   id          String  @id @default(cuid())
   clerkUserId String  @unique
@@ -54,16 +68,22 @@ model User {
   image       String?
   timezone    String  @default("UTC")
 
-  eventTypes          EventType[]
-  availability        Availability[]
-  schedules           Schedule[]
-  bookings            Booking[]                @relation("HostBookings")
-  calendarConnections CalendarConnection[]
-  recurringSeries     RecurringBookingSeries[]
-  teamBookingHosts    TeamBookingHost[]
-  teamMemberships     TeamMember[]
-  ownedTeams          Team[]                   @relation("TeamOwner")
-  teamInvitations     TeamInvitation[]         @relation("TeamInvitationCreator")
+  eventTypes           EventType[]
+  availability         Availability[]
+  schedules            Schedule[]
+  bookings             Booking[]                @relation("HostBookings")
+  calendarConnections  CalendarConnection[]
+  zoomConnection       ZoomConnection?
+  recurringSeries      RecurringBookingSeries[]
+  teamBookingHosts     TeamBookingHost[]
+  teamMemberships      TeamMember[]
+  ownedTeams           Team[]                   @relation("TeamOwner")
+  teamInvitations      TeamInvitation[]         @relation("TeamInvitationCreator")
+  workflows            Workflow[]
+  routingForms         RoutingForm[]
+  apiKeys              ApiKey[]
+  webhookSubscriptions WebhookSubscription[]
+  auditLogs AuditLog[] @relation("AuditLogActor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -79,7 +99,7 @@ model Team {
 
   ownerId String
   owner   User   @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-
+auditLogs AuditLog[]
   members     TeamMember[]
   invitations TeamInvitation[]
   teamEvents  TeamEvent[]
@@ -179,8 +199,10 @@ model EventType {
   scheduleId String?
   schedule   Schedule?  @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
-  bookings        Booking[]
-  recurringSeries RecurringBookingSeries[]
+  bookings             Booking[]
+  routingFallbackForms RoutingForm[]            @relation("RoutingFallback")
+  routingSubmissions   RoutingSubmission[]      @relation("RoutingSubmissionDestination")
+  recurringSeries      RecurringBookingSeries[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -230,6 +252,7 @@ model Booking {
   hostId               String
   host                 User                    @relation("HostBookings", fields: [hostId], references: [id], onDelete: Restrict)
   calendarEvents       CalendarEventSync[]
+  zoomMeetingId        String?
   eventTypeId          String
   eventType            EventType               @relation(fields: [eventTypeId], references: [id], onDelete: Restrict)
   questions            EventQuestion[]
@@ -440,4 +463,198 @@ model TeamBookingHost {
 
   @@unique([bookingId, userId])
   @@index([userId])
+}
+
+model ZoomConnection {
+  id                    String    @id @default(cuid())
+  zoomUserId            String
+  email                 String
+  accessTokenEncrypted  String
+  refreshTokenEncrypted String
+  accessTokenExpiresAt  DateTime?
+  scope                 String?
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, zoomUserId])
+  @@index([zoomUserId])
+}
+
+model Workflow {
+  id                     String          @id @default(cuid())
+  name                   String
+  description            String?
+  trigger                WorkflowTrigger
+  webhookUrl             String
+  webhookSecretEncrypted String?
+  isActive               Boolean         @default(true)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  runs WorkflowRun[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, isActive])
+  @@index([trigger, isActive])
+}
+
+model WorkflowRun {
+  id             String            @id @default(cuid())
+  status         WorkflowRunStatus @default(PENDING)
+  bookingId      String?
+  idempotencyKey String            @unique
+  payload        Json
+  attempts       Int               @default(0)
+  responseStatus Int?
+  responseBody   String?           @db.Text
+  error          String?           @db.Text
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workflowId, createdAt])
+  @@index([status, createdAt])
+  @@index([bookingId])
+}
+
+model RoutingForm {
+  id          String  @id @default(cuid())
+  title       String
+  description String?
+  slug        String
+  isPublished Boolean @default(false)
+
+  // Form field definitions and conditional routing rules.
+  fields Json
+  rules  Json
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fallbackEventTypeId String?
+  fallbackEventType   EventType? @relation("RoutingFallback", fields: [fallbackEventTypeId], references: [id], onDelete: SetNull)
+
+  submissions RoutingSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, slug])
+  @@index([userId, isPublished])
+}
+
+model RoutingSubmission {
+  id           String  @id @default(cuid())
+  answers      Json
+  visitorName  String?
+  visitorEmail String?
+
+  formId String
+  form   RoutingForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  destinationEventTypeId String?
+  destinationEventType   EventType? @relation("RoutingSubmissionDestination", fields: [destinationEventTypeId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([formId, createdAt])
+  @@index([destinationEventTypeId])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  scopes     String[]  @default(["read"])
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, revokedAt])
+}
+
+model WebhookSubscription {
+  id              String   @id @default(cuid())
+  name            String
+  url             String
+  secretEncrypted String
+  events          String[]
+  isActive        Boolean  @default(true)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  deliveries WebhookDelivery[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+model WebhookDelivery {
+  id             String    @id @default(cuid())
+  event          String
+  status         String    @default("PENDING")
+  payload        Json
+  attempts       Int       @default(0)
+  responseStatus Int?
+  responseBody   String?   @db.Text
+  error          String?   @db.Text
+  deliveredAt    DateTime?
+  nextAttemptAt  DateTime?
+
+  subscriptionId String
+  subscription   WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subscriptionId, createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  entityType  String
+  entityId    String?
+  description String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  actorId String
+  actor   User   @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([teamId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
 }

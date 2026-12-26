@@ -240,10 +240,20 @@ export default function EventSettingsForm({
             <option value="GOOGLE_MEET">
               Google Meet (automatic link)
             </option>
+            <option value="ZOOM">Zoom Meeting (automatic link)</option>
             <option value="IN_PERSON">In-person meeting</option>
             <option value="PHONE">Phone call</option>
           </select>
         </div>
+
+        {meetingProvider === "ZOOM" && (
+          <div className="flex gap-3 rounded-lg border bg-muted/30 p-3">
+            <Video className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <p className="text-xs leading-5 text-muted-foreground">
+              A Zoom meeting link will be generated automatically when a booking is created. Your Zoom account must be connected in Calendar settings.
+            </p>
+          </div>
+        )}
 
         {meetingProvider === "GOOGLE_MEET" && (
           <div className="flex gap-3 rounded-lg border bg-muted/30 p-3">

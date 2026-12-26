@@ -1,5 +1,8 @@
-
+﻿
 "use server";
+
+import { dispatchBookingWorkflow } from "@/lib/workflows";
+import { dispatchBookingWebhooks } from "@/lib/webhooks";
 
 import { z } from "zod";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
@@ -695,6 +698,11 @@ export async function createTeamBooking(input: BookingInput) {
     console.error("Team booking calendar sync failed:", error);
   }
 
+  await dispatchBookingWorkflow(bookingId, "BOOKING_CREATED");
+  await dispatchBookingWebhooks(bookingId, "BOOKING_CREATED");
+  await dispatchBookingWorkflow(bookingId, "BOOKING_CONFIRMED");
+  await dispatchBookingWebhooks(bookingId, "BOOKING_CONFIRMED");
+
   revalidatePath(`/team/${data.teamSlug}/${data.eventSlug}`);
 
   return {
@@ -705,3 +713,7 @@ export async function createTeamBooking(input: BookingInput) {
     )}`,
   };
 }
+
+
+
+

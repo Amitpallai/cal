@@ -21,6 +21,7 @@ const settingsSchema = z.object({
   meetingProvider: z.enum([
     "NONE",
     "GOOGLE_MEET",
+    "ZOOM",
     "IN_PERSON",
     "PHONE",
   ]),

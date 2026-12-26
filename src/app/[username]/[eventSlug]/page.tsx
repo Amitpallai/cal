@@ -1,4 +1,4 @@
-
+﻿
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
@@ -123,3 +123,4 @@ export default function PublicEventPage({ params }: PageProps) {
     </Suspense>
   );
 }
+

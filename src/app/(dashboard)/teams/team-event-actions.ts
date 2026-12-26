@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDbUser } from "@/lib/auth";
+import { writeTeamAuditLog } from "@/lib/team-audit";
 
 const createSchema = z.object({
   teamId: z.string().min(1),
@@ -228,6 +229,20 @@ export async function createTeamEvent(input: unknown) {
         select: { id: true },
       });
 
+      await writeTeamAuditLog(tx, {
+        teamId: data.teamId,
+        actorId: access.user.id,
+        action: "TEAM_EVENT_CREATED",
+        entityType: "TEAM_EVENT",
+        entityId: event.id,
+        description: "Created a team event.",
+        metadata: {
+          title: data.title,
+          schedulingMode: data.schedulingMode,
+          duration: data.duration,
+        },
+      });
+
       return event;
     });
 
@@ -324,8 +339,22 @@ export async function updateTeamEvent(input: unknown) {
           },
         },
       });
+    
+      await writeTeamAuditLog(tx, {
+        teamId: data.teamId,
+        actorId: access.user.id,
+        action: "TEAM_EVENT_UPDATED",
+        entityType: "TEAM_EVENT",
+        entityId: teamEvent.id,
+        description: "Updated a team event.",
+        metadata: {
+          title: data.title,
+          schedulingMode: data.schedulingMode,
+          duration: data.duration,
+          isActive: data.isActive,
+        },
+      });
     });
-
     revalidatePath(`/teams/${data.teamId}`);
     revalidatePath(`/teams/${data.teamId}/events`);
 
@@ -374,8 +403,19 @@ export async function deleteTeamEvent(teamId: string, teamEventId: string) {
       };
     }
 
-    await prisma.eventType.delete({
-      where: { id: teamEvent.eventTypeId },
+    await prisma.$transaction(async (tx) => {
+      await tx.eventType.delete({
+        where: { id: teamEvent.eventTypeId },
+      });
+
+      await writeTeamAuditLog(tx, {
+        teamId,
+        actorId: access.user.id,
+        action: "TEAM_EVENT_DELETED",
+        entityType: "TEAM_EVENT",
+        entityId: teamEvent.id,
+        description: "Deleted a team event.",
+      });
     });
 
     revalidatePath(`/teams/${teamId}`);

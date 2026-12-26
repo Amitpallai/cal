@@ -1,21 +1,13 @@
-﻿
-"use client";
+﻿"use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import {
-  Search,
-  CalendarDays,
-  Plus,
-  Loader2,
-  CalendarCheck,
-  Clock,
-  CalendarRange,
-  X,
-  ArrowLeft,
+  Search, CalendarDays, Plus, Loader2, CalendarCheck, Clock, X, ArrowLeft,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { MobileNav } from "@/components/dashboard/sidebar";
 
 type SearchResult = {
   id: string;
@@ -23,9 +15,6 @@ type SearchResult = {
   title: string;
   subtitle: string;
   href: string;
-  active?: boolean;
-  status?: string;
-  date?: string;
 };
 
 const pageTitles: Record<string, string> = {
@@ -36,96 +25,33 @@ const pageTitles: Record<string, string> = {
   "/availability": "Availability",
   "/availability/overrides": "Date overrides",
   "/schedules": "Schedules",
+  "/teams": "Teams",
+  "/workflows": "Workflows",
+  "/routing-forms": "Routing forms",
+  "/analytics": "Analytics",
+  "/developer": "Developer",
+  "/embed": "Embeds",
+  "/webhooks": "Webhooks",
   "/settings": "Settings",
 };
 
-function ResultIcon({ type }: { type: SearchResult["type"] }) {
-  if (type === "event") return <CalendarDays size={16} />;
-  if (type === "booking") return <CalendarCheck size={16} />;
-  return <Clock size={16} />;
-}
-
-function SearchResults({
-  results,
-  loading,
-  error,
-  selectedIndex,
-  onSelect,
-}: {
-  results: SearchResult[];
-  loading: boolean;
-  error: string;
-  selectedIndex: number;
-  onSelect: () => void;
-}) {
-  if (loading) {
-    return (
-      <p className="px-3 py-4 text-xs text-muted-foreground">
-        Searching...
-      </p>
-    );
-  }
-
-  if (error) {
-    return (
-      <p className="px-3 py-4 text-xs text-destructive">{error}</p>
-    );
-  }
-
-  if (!results.length) {
-    return (
-      <p className="px-3 py-4 text-xs text-muted-foreground">
-        No results found.
-      </p>
-    );
-  }
-
-  return (
-    <>
-      {results.map((result, index) => (
-        <Link
-          id={`search-result-${result.type}-${result.id}`}
-          key={`${result.type}-${result.id}`}
-          href={result.href}
-          role="option"
-          aria-selected={selectedIndex === index}
-          onClick={onSelect}
-          className={`flex items-center gap-3 rounded-md px-3 py-3 transition ${
-            selectedIndex === index ? "bg-accent" : "hover:bg-accent/70"
-          }`}
-        >
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            <ResultIcon type={result.type} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium">{result.title}</p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {result.subtitle}
-            </p>
-          </div>
-
-          <span className="shrink-0 text-[10px] capitalize text-muted-foreground">
-            {result.type}
-          </span>
-        </Link>
-      ))}
-    </>
-  );
-}
+const icons = { event: CalendarDays, booking: CalendarCheck, schedule: Clock };
 
 export default function DashboardHeader() {
   const pathname = usePathname();
+  const router = useRouter();
 
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const searchRef = useRef<HTMLDivElement>(null);
-  const mobileInputRef = useRef<HTMLInputElement>(null);
+  const query = search.trim();
+  const showResults = query.length >= 2 && (focused || mobileOpen);
 
   const pageTitle =
     pageTitles[pathname] ||
@@ -138,47 +64,26 @@ export default function DashboardHeader() {
           : "Workspace");
 
   useEffect(() => {
-    const query = search.trim();
-
-    if (query.length < 2) {
-      setResults([]);
-      setError("");
-      setLoading(false);
-      return;
-    }
+    setResults([]);
+    setError("");
+    setSelected(0);
+    setLoading(query.length >= 2);
+    if (query.length < 2) return;
 
     const controller = new AbortController();
-
     const timeout = window.setTimeout(async () => {
-      setLoading(true);
-      setError("");
-
       try {
-        const response = await fetch(
-          `/api/search?q=${encodeURIComponent(query)}`,
-          {
-            signal: controller.signal,
-            cache: "no-store",
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Search failed. Please try again.");
-        }
-
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error();
         const data = await response.json();
-
         setResults(data.results || []);
-        setSelectedIndex(0);
-      } catch (err) {
-        if (err instanceof Error && err.name !== "AbortError") {
-          setError(err.message);
-          setResults([]);
-        }
+      } catch {
+        if (!controller.signal.aborted) setError("Search failed. Please try again.");
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 300);
 
@@ -186,267 +91,152 @@ export default function DashboardHeader() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [search]);
+  }, [query]);
 
+  // Ctrl/Cmd + K
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        searchRef.current &&
-        !searchRef.current.contains(event.target as Node)
-      ) {
-        setSearch("");
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
+        else setMobileOpen(true);
       }
     }
-
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () =>
-      document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
-    if (mobileSearchOpen) {
-      mobileInputRef.current?.focus();
-    }
-  }, [mobileSearchOpen]);
+    if (mobileOpen) inputRef.current?.focus();
+  }, [mobileOpen]);
 
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && mobileSearchOpen) {
-        closeMobileSearch();
-      }
-    }
-
-    document.addEventListener("keydown", handleEscape);
-
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [mobileSearchOpen]);
-
-  function closeMobileSearch() {
-    setMobileSearchOpen(false);
+  function close() {
     setSearch("");
-    setResults([]);
-    setError("");
+    setFocused(false);
+    setMobileOpen(false);
+    inputRef.current?.blur();
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown" && results.length) {
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    const count = results.length;
+    if (event.key === "Escape") close();
+    if (!count) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setSelectedIndex((index) => (index + 1) % results.length);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setSelected((i) => (i + step + count) % count);
     }
-
-    if (event.key === "ArrowUp" && results.length) {
-      event.preventDefault();
-      setSelectedIndex(
-        (index) => (index - 1 + results.length) % results.length
-      );
-    }
-
-    if (event.key === "Escape") {
-      if (mobileSearchOpen) {
-        closeMobileSearch();
-      } else {
-        setSearch("");
-      }
-    }
-
-    if (event.key === "Enter" && results[selectedIndex]) {
-      window.location.href = results[selectedIndex].href;
+    if (event.key === "Enter" && results[selected]) {
+      router.push(results[selected].href);
+      close();
     }
   }
 
-  const showResults = search.trim().length >= 2;
+  const message = loading ? "Searching..." : error || (!results.length ? "No results found." : "");
 
   return (
-    <>
-      <header className="sticky top-14 z-30 flex min-h-[60px] items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur md:top-0 md:px-7">
-        <h1 className="truncate text-sm font-semibold tracking-tight">
-          {pageTitle}
-        </h1>
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/90 px-2 backdrop-blur sm:px-4 lg:px-6">
+      <MobileNav />
 
-        {/* Desktop search */}
-        <div
-          ref={searchRef}
-          className="relative hidden w-full max-w-[380px] md:block"
-        >
-          <div className="flex h-9 items-center gap-2 rounded-lg border bg-muted/30 px-3 focus-within:border-primary/50 focus-within:bg-background">
-            {loading ? (
-              <Loader2 size={15} className="animate-spin text-muted-foreground" />
-            ) : (
-              <Search size={15} className="text-muted-foreground" />
-            )}
+      <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
+        {pageTitle}
+      </h1>
 
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Search bookings, events, schedules..."
-              className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-              aria-label="Search bookings, events and schedules"
-              aria-expanded={showResults}
-              aria-controls="dashboard-search-results"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-activedescendant={
-                results[selectedIndex]
-                  ? `search-result-${results[selectedIndex].type}-${results[selectedIndex].id}`
-                  : undefined
-              }
-            />
-
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X size={14} />
-              </button>
-            )}
-
-            <kbd className="hidden rounded border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground lg:block">
-              Search
-            </kbd>
-          </div>
-
-          {showResults && (
-            <div
-              id="dashboard-search-results"
-              role="listbox"
-              className="absolute left-0 right-0 top-11 z-50 max-h-[420px] overflow-y-auto rounded-lg border bg-popover p-1 shadow-xl"
-            >
-              <SearchResults
-                results={results}
-                loading={loading}
-                error={error}
-                selectedIndex={selectedIndex}
-                onSelect={() => setSearch("")}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {/* Mobile search button */}
-          <button
-            type="button"
-            onClick={() => setMobileSearchOpen(true)}
-            aria-label="Open search"
-            className="flex size-9 items-center justify-center rounded-lg border bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground md:hidden"
-          >
-            <Search size={17} />
-          </button>
-
-          <div className="hidden items-center gap-2 text-xs text-muted-foreground lg:flex">
-            <CalendarRange size={15} />
-            {new Intl.DateTimeFormat("en-GB", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }).format(new Date())}
-          </div>
-
-          <Link
-            href="/event-types/new"
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition hover:opacity-90"
-          >
-            <Plus size={14} />
-            <span className="hidden sm:inline">Create event</span>
-          </Link>
-
-          <div className="border-l pl-2 sm:pl-3">
-            <UserButton
-              appearance={{
-                elements: {
-                  avatarBox: "size-8",
-                },
-              }}
-            />
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile full-screen search */}
-      {mobileSearchOpen && (
-        <div className="fixed inset-0 z-[100] flex flex-col bg-background md:hidden">
-          <div className="flex h-16 shrink-0 items-center gap-3 border-b px-4">
-            <button
-              type="button"
-              onClick={closeMobileSearch}
-              aria-label="Close search"
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-accent"
-            >
+      {/* One search box: dropdown on desktop, full screen on phones */}
+      <div
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+        }}
+        className={
+          mobileOpen
+            ? "absolute inset-x-0 top-0 z-50 flex h-dvh flex-col bg-background p-3 md:relative md:h-auto md:w-72 md:bg-transparent md:p-0 lg:w-96"
+            : "relative hidden md:block md:w-72 lg:w-96"
+        }
+      >
+        <div className="flex h-10 shrink-0 items-center gap-2">
+          {mobileOpen && (
+            <button type="button" onClick={close} aria-label="Close search" className="flex size-10 items-center justify-center md:hidden">
               <ArrowLeft size={19} />
             </button>
-
-            <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border bg-muted/30 px-3 focus-within:border-primary/50 focus-within:bg-background">
-              {loading ? (
-                <Loader2 size={16} className="animate-spin text-muted-foreground" />
-              ) : (
-                <Search size={16} className="text-muted-foreground" />
-              )}
-
-              <input
-                ref={mobileInputRef}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Search anything..."
-                className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                aria-label="Search bookings, events and schedules"
-                aria-expanded={showResults}
-                aria-controls="mobile-search-results"
-                role="combobox"
-                aria-autocomplete="list"
-              />
-
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch("");
-                    mobileInputRef.current?.focus();
-                  }}
-                  aria-label="Clear search"
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3">
-            {search.trim().length < 2 ? (
-              <div className="px-3 py-8 text-center">
-                <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-muted">
-                  <Search size={19} className="text-muted-foreground" />
-                </div>
-                <p className="text-sm font-medium">Search your workspace</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Find bookings, event types and schedules.
-                </p>
-              </div>
+          )}
+          <div className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg border bg-muted/40 px-3 focus-within:border-primary focus-within:bg-background">
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+            <input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onKeyDown={onKeyDown}
+              placeholder="Search bookings, events..."
+              aria-label="Search bookings, events and schedules"
+              role="combobox"
+              aria-expanded={showResults}
+              aria-controls="search-results"
+              aria-activedescendant={results[selected] ? `result-${selected}` : undefined}
+              className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm"
+            />
+            {search ? (
+              <button type="button" onClick={() => { setSearch(""); inputRef.current?.focus(); }} aria-label="Clear search">
+                <X size={15} />
+              </button>
             ) : (
-              <div
-                id="mobile-search-results"
-                role="listbox"
-                className="space-y-1"
-              >
-                <SearchResults
-                  results={results}
-                  loading={loading}
-                  error={error}
-                  selectedIndex={selectedIndex}
-                  onSelect={closeMobileSearch}
-                />
-              </div>
+              <kbd className="hidden rounded border px-1.5 text-[10px] text-muted-foreground lg:block">Ctrl K</kbd>
             )}
           </div>
         </div>
-      )}
-    </>
+
+        {showResults && (
+          <div
+            id="search-results"
+            role="listbox"
+            onMouseDown={(e) => e.preventDefault()}
+            className="mt-2 min-h-0 flex-1 overflow-y-auto md:absolute md:inset-x-0 md:top-10 md:max-h-[420px] md:rounded-lg md:border md:bg-popover md:p-1 md:shadow-xl"
+          >
+            {message ? (
+              <p className={`p-3 text-sm ${error ? "text-destructive" : "text-muted-foreground"}`}>{message}</p>
+            ) : (
+              results.map((result, i) => {
+                const Icon = icons[result.type];
+                return (
+                  <Link
+                    id={`result-${i}`}
+                    key={`${result.type}-${result.id}`}
+                    href={result.href}
+                    role="option"
+                    aria-selected={selected === i}
+                    onClick={close}
+                    className={`flex items-center gap-3 rounded-md p-3 hover:bg-accent ${selected === i ? "bg-accent" : ""}`}
+                  >
+                    <Icon size={17} className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{result.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{result.subtitle}</span>
+                    </span>
+                    <span className="text-xs capitalize text-muted-foreground">{result.type}</span>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+
+      <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open search" className="flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent md:hidden">
+        <Search size={19} />
+      </button>
+
+      <Link
+        href="/event-types/new"
+        aria-label="Create event"
+        className="flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+      >
+        <Plus size={16} />
+        <span className="hidden sm:inline">Create event</span>
+      </Link>
+
+      <div className="flex shrink-0 px-1 md:hidden">
+        <UserButton />
+      </div>
+    </header>
   );
 }

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+﻿import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import ProfileForm from "./profile-form";
+import ThemeSettings from "./theme-settings";
 import { getOrCreateDbUser } from "@/lib/auth";
 
 async function SettingsContent() {
@@ -102,6 +103,8 @@ async function SettingsContent() {
               initialTimezone={user.timezone}
             />
           </section>
+
+          <ThemeSettings />
 
           {/* Calendar integration */}
           <section className="overflow-hidden rounded-xl border bg-card">

@@ -6,10 +6,16 @@ import {
   deleteBookingGoogleCalendarEvents,
   syncConfirmedBookingToGoogle,
 } from "@/lib/google-calendar-events";
+import {
+  deleteZoomMeetingForBooking,
+  updateZoomMeetingForBooking,
+} from "@/lib/zoom-meetings";
 import { hasGoogleCalendarConflict } from "@/lib/calendar-conflicts";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDbUser } from "@/lib/auth";
 import { getAvailableSlots } from "@/lib/availability";
+import { dispatchBookingWorkflow } from "@/lib/workflows";
+import { dispatchBookingWebhooks } from "@/lib/webhooks";
 
 type ActionResult = { success: true } | { success: false; error: string };
 
@@ -56,6 +62,15 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
     } catch (error) {
       console.error("Google Calendar cancellation sync error:", error);
     }
+
+    try {
+      await deleteZoomMeetingForBooking(bookingId);
+    } catch (error) {
+      console.error("Zoom cancellation sync error:", error);
+    }
+
+    await dispatchBookingWorkflow(bookingId, "BOOKING_CANCELLED");
+    await dispatchBookingWebhooks(bookingId, "BOOKING_CANCELLED");
 
     revalidatePath("/bookings");
     revalidatePath(`/bookings/${bookingId}`);
@@ -162,9 +177,21 @@ export async function cancelRecurringSeries(
               error,
             );
           }
+
+          try {
+            await deleteZoomMeetingForBooking(bookingId);
+          } catch (error) {
+            console.error("Zoom recurring cancellation error:", error);
+          }
         }),
       );
 
+      await Promise.all(
+        result.bookingIds.map(async (bookingId) => {
+          await dispatchBookingWorkflow(bookingId, "BOOKING_CANCELLED");
+          await dispatchBookingWebhooks(bookingId, "BOOKING_CANCELLED");
+        }),
+      );
       revalidatePath("/bookings");
     }
 
@@ -223,6 +250,9 @@ export async function confirmBooking(bookingId: string): Promise<ActionResult> {
       console.error("Google Calendar confirmation sync error:", error);
     }
 
+    await dispatchBookingWorkflow(bookingId, "BOOKING_CONFIRMED");
+    await dispatchBookingWebhooks(bookingId, "BOOKING_CONFIRMED");
+
     revalidatePath("/bookings");
     revalidatePath(`/bookings/${bookingId}`);
 
@@ -274,6 +304,9 @@ export async function rejectBooking(bookingId: string): Promise<ActionResult> {
         error: "Booking not found or cannot be rejected.",
       };
     }
+
+    await dispatchBookingWorkflow(bookingId, "BOOKING_REJECTED");
+    await dispatchBookingWebhooks(bookingId, "BOOKING_REJECTED");
 
     revalidatePath("/bookings");
     revalidatePath(`/bookings/${bookingId}`);
@@ -482,6 +515,14 @@ export async function rescheduleBooking(
     console.error("Google Calendar reschedule sync error:", error);
   }
 
+  try {
+    await updateZoomMeetingForBooking(booking.id);
+  } catch (error) {
+    console.error("Zoom reschedule sync error:", error);
+  }
+
+  await dispatchBookingWorkflow(booking.id, "BOOKING_RESCHEDULED");
+
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${booking.id}`);
 }
@@ -498,3 +539,9 @@ export async function rescheduleBooking(
     };
   }
 }
+
+
+
+
+
+

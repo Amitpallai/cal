@@ -1,248 +1,216 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
 import {
-  LayoutDashboard,
-  CalendarDays,
-  Clock3,
-  Settings,
-  ExternalLink,
-  CalendarCheck,
-  Plus,
-  Menu,
-  X,
-  CalendarRange,
-  ChevronRight,
-  UserRound,
-  Users,
+  LayoutDashboard, CalendarDays, Clock3, Settings, ExternalLink,
+  CalendarCheck, CalendarClock, CalendarRange, Plus, Menu, X, Users,
+  Workflow, GitBranch, ChartNoAxesCombined, Webhook, Code2, PanelsTopLeft,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
-const navigation = [
-  { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Event types", href: "/event-types", icon: CalendarDays },
-  { title: "Bookings", href: "/bookings", icon: CalendarCheck },
-  { title: "Calendar", href: "/calendar", icon: CalendarRange },
-  { title: "Availability", href: "/availability", icon: Clock3 },
-  { title: "Schedules", href: "/schedules", icon: CalendarDays },
-  { title: "Teams", href: "/teams", icon: Users },
+const groups = [
+  {
+    label: "Scheduling",
+    items: [
+      { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
+      { title: "Event types", href: "/event-types", icon: CalendarDays },
+      { title: "Bookings", href: "/bookings", icon: CalendarCheck },
+      { title: "Calendar", href: "/calendar", icon: CalendarRange },
+      { title: "Availability", href: "/availability", icon: Clock3 },
+      { title: "Schedules", href: "/schedules", icon: CalendarClock },
+      { title: "Teams", href: "/teams", icon: Users },
+    ],
+  },
+  {
+    label: "Automation",
+    items: [
+      { title: "Workflows", href: "/workflows", icon: Workflow },
+      { title: "Routing forms", href: "/routing-forms", icon: GitBranch },
+      { title: "Analytics", href: "/analytics", icon: ChartNoAxesCombined },
+    ],
+  },
+  {
+    label: "Developers",
+    items: [
+      { title: "Developer", href: "/developer", icon: Code2 },
+      { title: "Embeds", href: "/embed", icon: PanelsTopLeft },
+      { title: "Webhooks", href: "/webhooks", icon: Webhook },
+    ],
+  },
 ];
 
+const footerLinks = [
+  { title: "Settings", href: "/settings", icon: Settings },
+  { title: "Public website", href: "/", icon: ExternalLink },
+];
+
+// `rail` = icon-only between md and lg
 function SidebarContent({
-  pathname,
+  rail = false,
   onNavigate,
-  userName,
-  userEmail,
 }: {
-  pathname: string;
+  rail?: boolean;
   onNavigate?: () => void;
-  userName: string;
-  userEmail: string;
 }) {
+  const pathname = usePathname();
+  const { isLoaded, user } = useUser();
+  const hide = rail ? "md:hidden lg:inline" : "";
+  const center = rail ? "md:justify-center lg:justify-start" : "";
+
+  const renderLink = ({ title, href, icon: Icon }: (typeof footerLinks)[number]) => {
+    const active =
+      pathname === href ||
+      (href !== "/" && href !== "/dashboard" && pathname.startsWith(href + "/"));
+
+    return (
+      <Link
+        key={href}
+        href={href}
+        onClick={onNavigate}
+        title={title}
+        aria-label={title}
+        aria-current={active ? "page" : undefined}
+        className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${center} ${
+          active
+            ? "bg-primary font-medium text-primary-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        }`}
+      >
+        <Icon size={18} className="shrink-0" />
+        <span className={`truncate ${hide}`}>{title}</span>
+      </Link>
+    );
+  };
+
   return (
     <>
-      <div className="flex h-16 shrink-0 items-center border-b px-5">
-        <Link
-          href="/dashboard"
-          onClick={onNavigate}
-          className="flex items-center gap-2.5"
-        >
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CalendarDays size={18} />
-          </div>
-          <span className="text-base font-semibold tracking-tight">
-            CalClone
-          </span>
-        </Link>
-      </div>
-
-      <div className="px-3 pt-5">
+      <div className="p-3">
         <Link
           href="/event-types/new"
           onClick={onNavigate}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+          aria-label="Create event type"
+          className="flex h-10 items-center justify-center gap-2 rounded-lg border border-dashed text-sm font-medium hover:border-primary hover:text-primary"
         >
           <Plus size={16} />
-          Create event type
+          <span className={hide}>Create event type</span>
         </Link>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
-        <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          Workspace
-        </p>
-
-        {navigation.map((item) => {
-          const active =
-            pathname === item.href ||
-            (item.href !== "/dashboard" &&
-              pathname.startsWith(item.href + "/"));
-
-          const Icon = item.icon;
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={`group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors ${
-                active
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"
-              }`}
-            >
-              <Icon
-                size={17}
-                className={
-                  active
-                    ? "text-primary"
-                    : "text-muted-foreground group-hover:text-foreground"
-                }
-              />
-              <span>{item.title}</span>
-
-              {active && (
-                <span className="ml-auto size-1.5 rounded-full bg-primary" />
-              )}
-            </Link>
-          );
-        })}
-
-        <div className="!mt-6 border-t border-border pt-5">
-          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Preferences
-          </p>
-
-          <Link
-            href="/settings"
-            onClick={onNavigate}
-            className={`flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition ${
-              pathname.startsWith("/settings")
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground"
-            }`}
-          >
-            <Settings size={17} />
-            Settings
-            {pathname.startsWith("/settings") && (
-              <span className="ml-auto size-1.5 rounded-full bg-primary" />
-            )}
-          </Link>
-
-          <Link
-            href="/"
-            onClick={onNavigate}
-            className="mt-1 flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
-          >
-            <ExternalLink size={17} />
-            Public website
-            <ChevronRight size={14} className="ml-auto" />
-          </Link>
-        </div>
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {groups.map((group) => (
+          <div key={group.label} className="mt-4 space-y-0.5 first:mt-1">
+            <p className={`px-3 pb-1 text-xs font-medium text-muted-foreground/70 ${rail ? "md:hidden lg:block" : ""}`}>
+              {group.label}
+            </p>
+            {group.items.map(renderLink)}
+          </div>
+        ))}
       </nav>
 
-      <div className="shrink-0 border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-lg p-2 hover:bg-accent/60">
-          <UserButton
-            appearance={{
-              elements: {
-                avatarBox: "size-9",
-              },
-            }}
-          />
-
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">
-              {userName}
+      <div className="space-y-0.5 border-t p-3">
+        {footerLinks.map(renderLink)}
+        <div className={`flex items-center gap-3 px-1 pt-3 ${center}`}>
+          <UserButton />
+          <div className={`min-w-0 ${rail ? "md:hidden lg:block" : ""}`}>
+            <p className="truncate text-sm font-medium">
+              {!isLoaded ? "Loading account..." : user?.fullName || user?.username || "My account"}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {userEmail}
+              {user?.primaryEmailAddress?.emailAddress}
             </p>
           </div>
-
-          <UserRound size={15} className="shrink-0 text-muted-foreground" />
         </div>
       </div>
     </>
   );
 }
 
-export default function Sidebar() {
+function Brand({ rail = false }: { rail?: boolean }) {
+  return (
+    <Link href="/dashboard" className="flex items-center gap-2.5">
+      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <CalendarDays size={18} />
+      </span>
+      <span className={`font-semibold tracking-tight ${rail ? "md:hidden lg:inline" : ""}`}>
+        CalClone
+      </span>
+    </Link>
+  );
+}
+
+export function MobileNav() {
   const pathname = usePathname();
-  const { isLoaded, user } = useUser();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const userName =
-    user?.fullName ||
-    user?.username ||
-    "My Account";
+  useEffect(() => setOpen(false), [pathname]);
 
-  const userEmail =
-    user?.primaryEmailAddress?.emailAddress ||
-    "Account settings";
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const close = () => setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const previous = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", close);
+
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", close);
+    };
+  }, [open]);
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-border bg-background md:flex">
-        <SidebarContent
-          pathname={pathname}
-          userName={isLoaded ? userName : "Loading account..."}
-          userEmail={isLoaded ? userEmail : ""}
-        />
-      </aside>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Open navigation"
+        aria-expanded={open}
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent md:hidden"
+      >
+        <Menu size={20} />
+      </button>
 
-      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-background px-4 md:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CalendarDays size={17} />
-          </div>
-          <span className="text-sm font-semibold">CalClone</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open navigation"
-          className="flex size-9 items-center justify-center rounded-lg border hover:bg-accent"
-        >
-          <Menu size={19} />
-        </button>
-      </div>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <button
-            type="button"
-            aria-label="Close navigation overlay"
-            onClick={() => setMobileOpen(false)}
-            className="absolute inset-0 bg-black/40"
-          />
-
-          <aside className="absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col border-r bg-background shadow-xl">
-            <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
-              <span className="text-sm font-semibold">Navigation</span>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close navigation"
-                className="flex size-8 items-center justify-center rounded-lg hover:bg-accent"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <SidebarContent
-              pathname={pathname}
-              userName={isLoaded ? userName : "Loading account..."}
-              userEmail={isLoaded ? userEmail : ""}
-              onNavigate={() => setMobileOpen(false)}
-            />
-          </aside>
-        </div>
-      )}
+      {/* Portal: the header's backdrop blur would otherwise trap the drawer */}
+      {open &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] md:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+            <div onClick={() => setOpen(false)} className="absolute inset-0 bg-black/50" />
+            <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r bg-background pb-[env(safe-area-inset-bottom)] shadow-xl">
+              <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
+                <Brand />
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setOpen(false)}
+                  aria-label="Close navigation"
+                  className="flex size-10 items-center justify-center rounded-lg hover:bg-accent"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <SidebarContent onNavigate={() => setOpen(false)} />
+            </aside>
+          </div>,
+          document.body
+        )}
     </>
+  );
+}
+
+export default function Sidebar() {
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col border-r bg-background md:flex lg:w-60">
+      <div className="flex h-14 shrink-0 items-center border-b px-5">
+        <Brand rail />
+      </div>
+      <SidebarContent rail />
+    </aside>
   );
 }

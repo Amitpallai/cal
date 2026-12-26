@@ -12,6 +12,12 @@ import {
   deleteBookingGoogleCalendarEvents,
   syncConfirmedBookingToGoogle,
 } from "@/lib/google-calendar-events";
+import {
+  deleteZoomMeetingForBooking,
+  updateZoomMeetingForBooking,
+} from "@/lib/zoom-meetings";
+import { dispatchBookingWorkflow } from "@/lib/workflows";
+import { dispatchBookingWebhooks } from "@/lib/webhooks";
 
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -258,6 +264,15 @@ export async function cancelBookingWithToken(
     } catch (error) {
       console.error("Google Calendar cancellation sync error:", error);
     }
+
+    try {
+      await deleteZoomMeetingForBooking(booking.id);
+    } catch (error) {
+      console.error("Zoom cancellation sync error:", error);
+    }
+
+    await dispatchBookingWorkflow(booking.id, "BOOKING_CANCELLED");
+    await dispatchBookingWebhooks(booking.id, "BOOKING_CANCELLED");
 
     return { success: true };
   } catch (error) {
@@ -515,6 +530,15 @@ export async function rescheduleBookingWithToken(input: {
       console.error("Google Calendar reschedule sync error:", error);
     }
 
+    try {
+      await updateZoomMeetingForBooking(booking.id);
+    } catch (error) {
+      console.error("Zoom reschedule sync error:", error);
+    }
+
+    await dispatchBookingWorkflow(booking.id, "BOOKING_RESCHEDULED");
+    await dispatchBookingWebhooks(booking.id, "BOOKING_RESCHEDULED");
+
     return { success: true };
   } catch (error) {
     console.error("Token booking reschedule error:", error);
@@ -525,3 +549,6 @@ export async function rescheduleBookingWithToken(input: {
     };
   }
 }
+
+
+

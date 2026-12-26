@@ -18,6 +18,7 @@ import {
   Ban,
   AlertCircle,
   UserMinus,
+  ClipboardList,
 } from "lucide-react";
 
 import {
@@ -296,6 +297,18 @@ export default function TeamDetailsClient({
             {formatRole(currentUserRole)}
           </span>
         </div>
+
+        {canManageMembers && (
+          <div className="mt-5 flex justify-end">
+            <Link
+              href={`/teams/${team.id}/audit`}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition hover:bg-muted"
+            >
+              <ClipboardList className="h-4 w-4" />
+              View audit log
+            </Link>
+          </div>
+        )}
 
         <div className="mt-6 grid gap-3 border-t pt-5 sm:grid-cols-3">
           <div className="rounded-xl bg-muted/50 p-4">

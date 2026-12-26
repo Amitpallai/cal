@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDbUser } from "@/lib/auth";
+import { writeTeamAuditLog } from "@/lib/team-audit";
 
 const teamSchema = z.object({
   name: z
@@ -112,6 +113,15 @@ export async function createTeam(input: unknown) {
         },
       });
 
+      await writeTeamAuditLog(tx, {
+        teamId: newTeam.id,
+        actorId: user.id,
+        action: "TEAM_CREATED",
+        entityType: "TEAM",
+        entityId: newTeam.id,
+        description: "Created the team.",
+      });
+
       return newTeam;
     });
 
@@ -186,7 +196,7 @@ export async function getTeamDetails(teamId: string) {
           select: {
             id: true,
             email: true,
-            role: true,
+              role: true,
             status: true,
             expiresAt: true,
             createdAt: true,
@@ -338,15 +348,27 @@ export async function createTeamInvitation(input: unknown) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    await prisma.teamInvitation.create({
-      data: {
+    await prisma.$transaction(async (tx) => {
+      const invitation = await tx.teamInvitation.create({
+        data: {
+          teamId: team.id,
+          email,
+          role: parsed.data.role,
+          tokenHash,
+          expiresAt,
+          invitedById: user.id,
+        },
+      });
+
+      await writeTeamAuditLog(tx, {
         teamId: team.id,
-        email,
-        role: parsed.data.role,
-        tokenHash,
-        expiresAt,
-        invitedById: user.id,
-      },
+        actorId: user.id,
+        action: "TEAM_INVITATION_CREATED",
+        entityType: "TEAM_INVITATION",
+        entityId: invitation.id,
+        description: "Created a team invitation.",
+        metadata: { role: parsed.data.role },
+      });
     });
 
     revalidatePath("/teams");
@@ -411,18 +433,32 @@ export async function revokeTeamInvitation(input: unknown) {
       };
     }
 
-    const invitation = await prisma.teamInvitation.updateMany({
-      where: {
-        id: parsed.data.invitationId,
-        teamId: parsed.data.teamId,
-        status: "PENDING",
-        expiresAt: { gt: new Date() },
-      },
-      data: {
-        status: "REVOKED",
-      },
-    });
+    const invitation = await prisma.$transaction(async (tx) => {
+      const updated = await tx.teamInvitation.updateMany({
+        where: {
+          id: parsed.data.invitationId,
+          teamId: parsed.data.teamId,
+          status: "PENDING",
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          status: "REVOKED",
+        },
+      });
 
+      if (updated.count === 1) {
+        await writeTeamAuditLog(tx, {
+          teamId: parsed.data.teamId,
+          actorId: user.id,
+          action: "TEAM_INVITATION_REVOKED",
+          entityType: "TEAM_INVITATION",
+          entityId: parsed.data.invitationId,
+          description: "Revoked a team invitation.",
+        });
+      }
+
+      return updated;
+    });
     if (invitation.count !== 1) {
       return {
         success: false as const,
@@ -562,6 +598,14 @@ export async function acceptTeamInvitation(input: unknown) {
         },
       });
 
+      await writeTeamAuditLog(tx, {
+        teamId: invitation.teamId,
+        actorId: user.id,
+        action: "TEAM_MEMBER_JOINED",
+        entityType: "TEAM_MEMBER",
+        description: "Joined the team by accepting an invitation.",
+        metadata: { role: invitation.role },
+      });
       return {
         success: true as const,
         teamId: invitation.teamId,
@@ -683,11 +727,25 @@ export async function updateTeamMemberRole(input: unknown) {
       }
     }
 
-    await prisma.teamMember.update({
-      where: { id: target.id },
-      data: { role: parsed.data.role },
-    });
+    await prisma.$transaction(async (tx) => {
+      await tx.teamMember.update({
+        where: { id: target.id },
+        data: { role: parsed.data.role },
+      });
 
+      await writeTeamAuditLog(tx, {
+        teamId: team.id,
+        actorId: user.id,
+        action: "TEAM_MEMBER_ROLE_UPDATED",
+        entityType: "TEAM_MEMBER",
+        entityId: target.id,
+        description: "Updated a team member's role.",
+        metadata: {
+          previousRole: target.role,
+          newRole: parsed.data.role,
+        },
+      });
+    });
     revalidatePath("/teams");
     revalidatePath(`/teams/${team.id}`);
 
@@ -805,17 +863,34 @@ export async function removeTeamMember(input: unknown) {
       };
     }
 
-    const removed = await prisma.teamMember.updateMany({
-      where: {
-        id: target.id,
-        teamId: team.id,
-        isActive: true,
-      },
-      data: {
-        isActive: false,
-      },
-    });
+    const removed = await prisma.$transaction(async (tx) => {
+      const result = await tx.teamMember.updateMany({
+        where: {
+          id: target.id,
+          teamId: team.id,
+          isActive: true,
+        },
+        data: {
+          isActive: false,
+        },
+      });
 
+      if (result.count === 1) {
+        await writeTeamAuditLog(tx, {
+          teamId: team.id,
+          actorId: user.id,
+          action: "TEAM_MEMBER_REMOVED",
+          entityType: "TEAM_MEMBER",
+          entityId: target.id,
+          description: "Removed a team member.",
+          metadata: {
+            previousRole: target.role,
+          },
+        });
+      }
+
+      return result;
+    });
     if (removed.count !== 1) {
       return {
         success: false as const,
@@ -836,3 +911,73 @@ export async function removeTeamMember(input: unknown) {
     };
   }
 }
+
+export async function getTeamAuditLogs(teamId: unknown) {
+  const parsed = z.string().min(1).max(100).safeParse(teamId);
+
+  if (!parsed.success) {
+    return { success: false as const, error: "Invalid team." };
+  }
+
+  const user = await getOrCreateDbUser();
+
+  if (!user) {
+    return { success: false as const, error: "Please sign in." };
+  }
+
+  const membership = await prisma.teamMember.findFirst({
+    where: {
+      teamId: parsed.data,
+      userId: user.id,
+      isActive: true,
+      role: { in: ["OWNER", "ADMIN"] },
+    },
+    select: { role: true },
+  });
+
+  if (!membership) {
+    return {
+      success: false as const,
+      error: "Only team owners and admins can view audit logs.",
+    };
+  }
+
+  const team = await prisma.team.findUnique({
+    where: { id: parsed.data },
+    select: { name: true },
+  });
+
+  if (!team) {
+    return { success: false as const, error: "Team not found." };
+  }
+
+  const logs = await prisma.auditLog.findMany({
+    where: { teamId: parsed.data },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      action: true,
+      entityType: true,
+      entityId: true,
+      description: true,
+      metadata: true,
+      createdAt: true,
+      actor: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  return {
+    success: true as const,
+    teamName: team.name,
+    logs,
+  };
+}
+
+
+

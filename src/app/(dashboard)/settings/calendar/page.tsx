@@ -1,4 +1,4 @@
-
+﻿
 import { Suspense } from "react";
 import Link from "next/link";
 import {
@@ -11,6 +11,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDbUser } from "@/lib/auth";
 import CalendarSettingsClient from "./calendar-settings-client";
+import ZoomConnectionCard from "./zoom-connection-card";
 
 async function CalendarSettingsContent() {
   const user = await getOrCreateDbUser();
@@ -25,6 +26,13 @@ async function CalendarSettingsContent() {
     );
   }
 
+  const zoomConnection = await prisma.zoomConnection.findUnique({
+    where: { userId: user.id },
+    select: {
+      email: true,
+      createdAt: true,
+    },
+  });
   const connections = await prisma.calendarConnection.findMany({
     where: {
       userId: user.id,
@@ -128,6 +136,7 @@ async function CalendarSettingsContent() {
           </div>
         </div>
 
+        <ZoomConnectionCard connection={zoomConnection} />
         <CalendarSettingsClient connections={connections} />
       </section>
     </main>
@@ -150,3 +159,4 @@ export default function CalendarSettingsPage() {
     </Suspense>
   );
 }
+

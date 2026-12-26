@@ -1,5 +1,6 @@
-
+﻿
 "use server";
+
 
 import { addDays } from "date-fns";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
@@ -10,6 +11,9 @@ import { prisma } from "@/lib/prisma";
 import { getAvailableSlots } from "@/lib/availability";
 import { generateBookingManagementToken } from "@/lib/booking-management-token";
 import { syncConfirmedBookingToGoogle } from "@/lib/google-calendar-events";
+import { createZoomMeetingForBooking } from "@/lib/zoom-meetings";
+import { dispatchBookingWorkflow } from "@/lib/workflows";
+import { dispatchBookingWebhooks } from "@/lib/webhooks";
 
 const bookingSchema = z.object({
   username: z.string().min(1).max(80),
@@ -37,6 +41,7 @@ type CreateBookingResult =
       success: true;
       bookingId: string;
       manageToken: string;
+      meetingUrl: string | null;
     }
   | {
       success: false;
@@ -439,9 +444,15 @@ export async function createBooking(
     }
 
     // Automatically create a Google Meet link for this event.
+    let meetingUrl: string | null = null;
+
     if (result.meetingProvider === "GOOGLE_MEET") {
       try {
-        const meetResult = await syncConfirmedBookingToGoogle(result.bookingId);
+        const meetResult = await syncConfirmedBookingToGoogle(
+          result.bookingId,
+        );
+
+        meetingUrl = meetResult.meetingUrl ?? null;
 
         console.log("Google Meet creation result:", meetResult);
       } catch (error) {
@@ -449,10 +460,25 @@ export async function createBooking(
       }
     }
 
+    if (result.meetingProvider === "ZOOM") {
+      try {
+        const zoomResult = await createZoomMeetingForBooking(
+          result.bookingId,
+        );
+
+        meetingUrl = zoomResult.meetingUrl;
+      } catch (error) {
+        console.error("Automatic Zoom meeting creation failed:", error);
+      }
+    }
+    await dispatchBookingWorkflow(result.bookingId, "BOOKING_CREATED");
+    await dispatchBookingWebhooks(result.bookingId, "BOOKING_CREATED");
+
     return {
       success: true,
       bookingId: result.bookingId,
       manageToken: managementToken.token,
+      meetingUrl,
     };
   } catch (error) {
     console.error("Create booking error:", error);
@@ -463,3 +489,10 @@ export async function createBooking(
     };
   }
 }
+
+
+
+
+
+
+
