@@ -1,592 +1,393 @@
 
-import Image from "next/image";
+"use client";
 
-const features = [
-  {
-    number: "01",
-    title: "Connect your calendar",
-    description:
-      "We'll handle all the cross-referencing, so you don't have to worry about double bookings.",
-    type: "calendar",
-  },
-  {
-    number: "02",
-    title: "Set your availability",
-    description:
-      "Want to block off weekends? Set up any buffers? We make that easy.",
-    type: "availability",
-  },
-  {
-    number: "03",
-    title: "Choose how to meet",
-    description:
-      "It could be a video chat, phone call, or a walk in the park!",
-    type: "meeting",
-  },
+import Link from "next/link";
+
+
+
+const bookings = [
+  { time: "09:00 AM", name: "Product Design Meeting", color: "bg-violet-100 text-violet-700" },
+  { time: "10:30 AM", name: "Team Standup", color: "bg-blue-100 text-blue-700" },
+  { time: "12:00 PM", name: "Client Consultation", color: "bg-emerald-100 text-emerald-700" },
+  { time: "02:30 PM", name: "Project Discussion", color: "bg-orange-100 text-orange-700" },
 ];
-
-const benefits = [
-  {
-    title: "Avoid meeting overload",
-    description:
-      "Only get booked when you want to. Set daily, weekly or monthly limits and add buffers around your events to allow you to focus or take a break.",
-    type: "notice",
-  },
-  {
-    title: "Stand out with a custom booking link",
-    description:
-      "Customize your booking link so it's short and easy to remember for your bookers. No more long, complicated links one can easily forget.",
-    type: "profile",
-  },
-  {
-    title: "Streamline your bookers’ experience",
-    description:
-      "Let your bookers overlay their calendar, receive booking confirmations via text or email, get events added to their calendar, and allow them to reschedule with ease.",
-    type: "schedule",
-  },
-  {
-    title: "Reduce no-shows with automated reminders",
-    description:
-      "Easily send SMS or email reminders about bookings, and send automated follow-ups to gather any relevant information before the meeting.",
-    type: "reminder",
-  },
-];
-
-const testimonials = [
-  {
-    quote:
-      "Just gave it a go and it's definitely the easiest meeting I've ever scheduled!",
-    name: "Aria Minaei",
-    role: "CEO, Theatre.JS",
-    initials: "AM",
-  },
-  {
-    quote:
-      "I just migrated from Calendly and couldn't be happier with the experience.",
-    name: "Kent C. Dodds",
-    role: "Founder of EpicWeb.dev",
-    initials: "KD",
-  },
-  {
-    quote:
-      "A simple, powerful scheduling experience that makes managing meetings effortless.",
-    name: "Product Community",
-    role: "Cal.com user",
-    initials: "PC",
-  },
-];
-
-const integrations = [
-  { name: "Google Calendar", icon: "31", color: "text-blue-600" },
-  { name: "Zapier", icon: "✳", color: "text-orange-500" },
-  { name: "Outlook", icon: "O", color: "text-blue-500" },
-  { name: "Salesforce", icon: "☁", color: "text-sky-500" },
-  { name: "HubSpot", icon: "⬡", color: "text-orange-500" },
-  { name: "PayPal", icon: "P", color: "text-blue-700" },
-  { name: "Slack", icon: "S", color: "text-purple-500" },
-  { name: "Google Meet", icon: "▣", color: "text-green-600" },
-];
-
-function Arrow() {
-  return <span aria-hidden="true">↗</span>;
-}
-
-function Badge({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 shadow-sm">
-      {children}
-    </span>
-  );
-}
-
-function BookingPreview() {
-  const days = [
-    "", "", "", "", "", "1",
-    "", "5", "6", "7", "8", "",
-    "", "12", "13", "14", "15", "",
-    "", "19", "20", "21", "22", "",
-    "", "26", "27", "28", "29", "",
-  ];
-
-  return (
-    <div className="relative w-full max-w-[570px] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
-      <div className="grid min-h-[400px] grid-cols-[1fr_0.85fr]">
-        <div className="border-r border-zinc-100 p-6 sm:p-8">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-lg">
-            👨🏻
-          </div>
-          <p className="text-sm text-zinc-500">Alex Fisher</p>
-          <h3 className="mt-1 text-xl font-bold tracking-tight">
-            Design Workshop
-          </h3>
-          <p className="mt-2 text-sm leading-6 text-zinc-600">
-            A longer chat to run through design.
-          </p>
-
-          <div className="mt-7 space-y-4 text-sm text-zinc-700">
-            <p>◷ &nbsp; 30 mins</p>
-            <p>▣ &nbsp; Cal video</p>
-            <p>◎ &nbsp; America/New York</p>
-          </div>
-        </div>
-
-        <div className="p-5 sm:p-7">
-          <h3 className="font-semibold">Nov 2025</h3>
-          <div className="mt-7 grid grid-cols-7 gap-2 text-center text-xs">
-            {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map(
-              (day) => (
-                <span key={day} className="text-zinc-500">
-                  {day}
-                </span>
-              )
-            )}
-            {days.map((day, index) => (
-              <div
-                key={index}
-                className={`flex h-10 items-center justify-center rounded-md ${
-                  day === "15"
-                    ? "bg-zinc-200 font-bold text-black"
-                    : ["20", "21", "22", "27", "28", "29"].includes(day)
-                      ? "bg-zinc-100 font-medium text-zinc-900"
-                      : "text-zinc-500"
-                }`}
-              >
-                {day}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="absolute bottom-0 left-0 h-1 w-full bg-zinc-100" />
-    </div>
-  );
-}
-
-function CalendarIllustration() {
-  return (
-    <div className="relative mt-8 h-40 overflow-hidden">
-      <div className="absolute left-1/2 top-4 flex h-28 w-56 -translate-x-1/2 items-center justify-center rounded-full border border-zinc-100">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-zinc-200 bg-white text-xs font-bold shadow-sm">
-          Cal.com
-        </div>
-      </div>
-      <div className="absolute left-[25%] top-8 flex h-11 w-11 items-center justify-center rounded-full border bg-white text-xl shadow-sm">
-        📅
-      </div>
-      <div className="absolute right-[25%] top-0 flex h-11 w-11 items-center justify-center rounded-full border bg-white text-xl shadow-sm">
-        📆
-      </div>
-      <div className="absolute bottom-[-8px] left-1/2 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border bg-white text-xl shadow-sm">
-        🗓️
-      </div>
-    </div>
-  );
-}
-
-function AvailabilityIllustration() {
-  return (
-    <div className="mt-8 rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      {["8:30 am", "9:00 am", "10:00 am"].map((time, index) => (
-        <div
-          key={time}
-          className="mb-3 flex items-center gap-2"
-        >
-          <span className="relative h-5 w-9 rounded-full bg-zinc-900">
-            <span className="absolute right-0.5 top-0.5 h-4 w-4 rounded-full bg-white" />
-          </span>
-          <span className="flex-1 rounded-md border border-zinc-200 px-3 py-2 text-xs">
-            {time}
-          </span>
-          <span className="text-zinc-400">-</span>
-          <span className="flex-1 rounded-md border border-zinc-200 px-3 py-2 text-xs">
-            {index === 0 ? "5:00 pm" : index === 1 ? "6:00 pm" : "7:00 pm"}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function MeetingIllustration() {
-  return (
-    <div className="mt-8 overflow-hidden rounded-t-2xl border border-zinc-200 bg-white">
-      <div className="flex h-8 items-center gap-1 border-b px-4">
-        <span className="h-2 w-2 rounded-full bg-zinc-300" />
-        <span className="h-2 w-2 rounded-full bg-zinc-300" />
-        <span className="h-2 w-2 rounded-full bg-zinc-300" />
-      </div>
-      <div className="grid h-36 grid-cols-2">
-        <div className="flex items-center justify-center border-r text-5xl text-zinc-300">
-          ●
-        </div>
-        <div className="flex items-center justify-center text-5xl text-zinc-300">
-          ●
-        </div>
-      </div>
-      <div className="flex justify-center gap-5 py-3 text-sm text-zinc-600">
-        <span>▣</span><span>⌁</span><span>●</span><span>▣</span>
-      </div>
-    </div>
-  );
-}
-
-function BenefitIllustration({ type }: { type: string }) {
-  if (type === "notice") {
-    return (
-      <div className="mx-auto mt-7 max-w-sm rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <p className="mb-5 text-sm text-zinc-400">Notice and buffers</p>
-        <label className="mb-2 block text-xs font-medium">Minimum Notice</label>
-        <div className="rounded-lg border p-3 text-sm">3 hours　⌄</div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div>
-            <p className="mb-2 text-xs">Buffer before event</p>
-            <div className="rounded-lg border p-3 text-xs">30 mins　⌄</div>
-          </div>
-          <div>
-            <p className="mb-2 text-xs">Buffer after event</p>
-            <div className="rounded-lg border p-3 text-xs">30 mins　⌄</div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "profile") {
-    return (
-      <div className="mx-auto mt-7 max-w-sm pt-4">
-        <div className="relative rounded-3xl border bg-white p-7 shadow-sm">
-          <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded-xl border bg-white px-5 py-3 text-sm font-bold shadow-sm">
-            cal.com/rick
-          </span>
-          <div className="mt-5 text-3xl">👨🏻</div>
-          <p className="mt-3 text-sm">Rick Astley</p>
-          <h3 className="mt-2 text-xl font-bold">Dancing Lessons</h3>
-          <p className="mt-4 text-xs text-zinc-500">
-            ◉ Cal.com will never give you up.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "schedule") {
-    return (
-      <div className="mt-7 overflow-hidden rounded-xl border bg-white text-xs shadow-sm">
-        <div className="flex justify-between border-b p-3">
-          <span>● Overlay my calendar</span>
-          <span>12h　24h</span>
-        </div>
-        <div className="grid grid-cols-5 text-center text-zinc-500">
-          {["Mon 06", "Tue 07", "Wed 08", "Thu 09", "Fri 10"].map(
-            (day) => (
-              <div key={day} className="border-r py-3">{day}</div>
-            )
-          )}
-        </div>
-        <div className="grid h-36 grid-cols-5 gap-1 p-1">
-          {["Making coffee", "Breakfast", "Design", "Hiring call", "Meeting"].map(
-            (event, index) => (
-              <div
-                key={event}
-                className={`rounded-md p-2 text-[10px] ${
-                  ["bg-sky-100", "bg-purple-100", "bg-zinc-100", "bg-rose-100", "bg-sky-100"][index]
-                }`}
-              >
-                {event}
-              </div>
-            )
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto mt-10 max-w-sm rounded-2xl border bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 font-bold text-white">
-          Cal
-        </div>
-        <div>
-          <p className="text-sm font-semibold">Reminder: Design meeting</p>
-          <p className="text-xs text-zinc-400">8m ago</p>
-        </div>
-      </div>
-      <p className="mt-4 text-sm text-zinc-500">
-        This is a reminder about your upcoming event with Berkay today, at 4:15 pm.
-      </p>
-    </div>
-  );
-}
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f7f7f7] font-sans text-zinc-950">
+    <main className="min-h-screen overflow-hidden bg-[#d0d0d0] px-3 py-5 text-[#111] sm:px-8 sm:py-10">
 
-      {/* HEADER */}
-      <header className="sticky top-0 z-50 border-b border-zinc-200/70 bg-[#f7f7f7]/90 backdrop-blur-xl">
-        <nav className="mx-auto flex h-[76px] max-w-[1120px] items-center justify-between px-5">
-          <a href="#" className="text-3xl font-black tracking-[-2px]">
-            Cal.com<sup className="text-xs">®</sup>
-          </a>
+      {/* MAIN LANDING CONTAINER */}
+      <section className="relative mx-auto flex min-h-[680px] w-full items-center overflow-hidden rounded-[12px] border-[7px] border-white bg-[#e9e9e9] shadow-sm lg:min-h-[720px]">
 
-          <div className="hidden items-center gap-9 text-sm font-medium text-zinc-700 lg:flex">
-            <a href="#solutions" className="hover:text-black">Solutions⌄</a>
-            <a href="#enterprise" className="hover:text-black">Enterprise</a>
-            <a href="#developer" className="hover:text-black">Developer⌄</a>
-            <a href="#resources" className="hover:text-black">Resources⌄</a>
-            <a href="#pricing" className="hover:text-black">Pricing</a>
+        {/* BACKGROUND GRID */}
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <div className="absolute inset-0 grid grid-cols-5">
+            {[1, 2, 3, 4, 5].map((item) => (
+              <div key={item} className="border-r border-black/[0.035]" />
+            ))}
           </div>
 
-          <div className="flex items-center gap-4">
-            <a href="/sign-in" className="hidden text-sm font-semibold sm:block">
-              Sign in
-            </a>
-            <a
-              href="/sign-up"
-              className="rounded-xl bg-zinc-950 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-700"
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,transparent_15%,rgba(255,255,255,0.35)_100%)]" />
+        </div>
+
+        {/* PURPLE BOTTOM LEFT GRADIENT */}
+        <div className="pointer-events-none absolute -bottom-[330px] -left-[260px] z-0 h-[750px] w-[850px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(139,92,246,0.55)_0%,rgba(147,51,234,0.30)_35%,rgba(168,85,247,0.12)_60%,transparent_75%)] blur-[95px]" />
+
+        {/* SECONDARY PURPLE GLOW */}
+        <div className="pointer-events-none absolute bottom-0 left-0 z-0 h-[55%] w-[55%] bg-[radial-gradient(ellipse_at_bottom_left,rgba(167,139,250,0.15),transparent_70%)]" />
+
+        {/* NAVBAR */}
+        <nav className="absolute left-1/2 top-5 z-50 flex h-[48px] w-[min(94%,570px)] -translate-x-1/2 items-center justify-between rounded-full border border-white/10 bg-[#111111] px-3 text-white shadow-[0_6px_20px_rgba(0,0,0,0.22)] sm:px-4">
+
+          <Link
+            href="/"
+            className="shrink-0 text-[17px] font-black italic tracking-[-1.5px]"
+          >
+            cal
+          </Link>
+
+           
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/sign-in"
+              className="rounded-full bg-white/10 px-3 py-2 text-[9px] transition hover:bg-white/20 sm:text-[10px]"
             >
-              Get Started
-            </a>
+              Sign in
+            </Link>
+
+            <Link
+              href="/sign-up"
+              className="whitespace-nowrap rounded-full bg-white px-3 py-2 text-[9px] font-semibold text-black transition hover:bg-zinc-200 sm:text-[10px]"
+            >
+              Sign up
+            </Link>
           </div>
         </nav>
-      </header>
 
-      {/* HERO */}
-      <section className="mx-auto max-w-[1120px] px-3 pt-5 sm:px-5">
-        <div className="grid min-h-[620px] items-center gap-12 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm md:grid-cols-2 md:p-11 lg:p-12">
-          <div className="relative z-10 py-5">
-            <Badge>Cal.com launches v4.6 <span>›</span></Badge>
+        {/* HERO CONTENT */}
+        <div className="relative z-20 grid w-full grid-cols-1 items-center gap-12 px-5 pb-16 pt-28 sm:px-10 md:px-12 lg:grid-cols-2 lg:px-14">
 
-            <h1 className="mt-5 max-w-[540px] text-[48px] font-bold leading-[1.06] tracking-[-2.8px] sm:text-[58px] lg:text-[64px]">
-              The better way to schedule your meetings
-            </h1>
+          {/* LEFT HERO CONTENT */}
+          <div className="relative z-10 mx-auto w-full max-w-[510px] animate-[fadeUp_0.8s_ease-out] lg:mx-0">
 
-            <p className="mt-5 max-w-[470px] text-base leading-7 text-zinc-500 sm:text-lg">
-              A fully customizable scheduling experience for individuals,
-              businesses taking calls and developers building scheduling
-              platforms where users meet users.
-            </p>
-
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <a
-                href="/sign-up"
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-zinc-950 px-6 text-sm font-semibold text-white transition hover:bg-zinc-700"
-              >
-                <span className="font-bold text-lg text-blue-400">G</span>
-                Sign up with Google
-              </a>
-              <a
-                href="/sign-up"
-                className="flex h-12 items-center justify-center rounded-xl border border-zinc-300 bg-zinc-100 px-7 text-sm font-semibold transition hover:bg-zinc-200"
-              >
-                Sign up with email
-              </a>
+            {/* STAR ICON */}
+            <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-xl border border-white/80 bg-white/60 shadow-sm backdrop-blur-md">
+              <span className="text-3xl">✦</span>
             </div>
 
-            <p className="mt-4 text-center text-xs text-zinc-400 sm:max-w-[380px]">
-              No credit card required
-            </p>
-          </div>
-
-          <div className="flex items-center justify-center md:translate-x-10">
-            <BookingPreview />
-          </div>
-        </div>
-      </section>
-
-      {/* TRUSTED COMPANIES */}
-      <section className="mx-auto flex max-w-[1120px] flex-col items-center gap-8 border-b border-zinc-200 px-6 py-10 sm:flex-row sm:justify-between">
-        <p className="max-w-[190px] text-sm leading-6 text-zinc-500">
-          Trusted by fast-growing companies around the world
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-9 gap-y-5 text-xl font-bold tracking-tight text-zinc-700">
-          <span>deel.</span>
-          <span>▲ Vercel</span>
-          <span>◉ okteto</span>
-          <span>◎ MERCURY</span>
-          <span>⬢ SevenSevenSix</span>
-        </div>
-      </section>
-
-      {/* HOW IT WORKS */}
-      <section id="solutions" className="mx-auto max-w-[1120px] px-5 py-24">
-        <div className="text-center">
-          <Badge>✦ How it works</Badge>
-          <h2 className="mt-5 text-4xl font-bold tracking-[-1.8px] sm:text-5xl">
-            With us, scheduling is easy
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-zinc-500">
-            Effortless scheduling for individuals, powerful solutions for
-            fast-growing modern companies.
-          </p>
-        </div>
-
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
-          {features.map((feature) => (
-            <article
-              key={feature.number}
-              className="overflow-hidden rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
-            >
-              <span className="inline-flex rounded-md bg-zinc-100 px-2 py-1 text-xs font-bold text-zinc-500">
-                {feature.number}
+            {/* HEADING */}
+            <h1 className="text-[43px] font-medium leading-[1.04] tracking-[-2.8px] sm:text-[54px] lg:text-[62px]">
+              <span className="font-serif italic font-normal">
+                Smart
               </span>
-              <h3 className="mt-4 text-lg font-bold">{feature.title}</h3>
-              <p className="mt-2 min-h-[65px] text-sm leading-6 text-zinc-500">
-                {feature.description}
+              <br />
+
+              <span className="font-semibold">
+                Scheduling
+                <br />
+                Made Simple
+              </span>
+            </h1>
+
+            {/* DESCRIPTION */}
+            <p className="mt-6 max-w-[400px] text-[13px] leading-[1.9] text-zinc-700 sm:text-[14px]">
+              Simplify the way you schedule meetings. Connect your calendars,
+              automate bookings, manage your availability, and let clients
+              book meetings effortlessly — all in one place.
+            </p>
+
+            {/* FEATURE TAGS */}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {["Smart Scheduling", "Calendar Sync", "Automated Booking"].map(
+                (item) => (
+                  <span
+                    key={item}
+                    className="rounded-full border border-purple-200/70 bg-white/50 px-3 py-1.5 text-[9px] font-medium text-purple-950 shadow-sm backdrop-blur-md sm:text-[10px]"
+                  >
+                    ✦ {item}
+                  </span>
+                )
+              )}
+            </div>
+
+            {/* CTA */}
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                href="#waitlist"
+                className="group inline-flex items-center justify-center gap-3 rounded-xl bg-[#090909] px-6 py-3.5 text-[12px] font-medium text-white shadow-[0_7px_20px_rgba(0,0,0,0.22)] transition duration-300 hover:-translate-y-1 hover:bg-zinc-800"
+              >
+                Join the waitlist
+
+                <span className="transition-transform duration-300 group-hover:translate-x-1">
+                  ↗
+                </span>
+              </Link>
+
+              <Link
+                href="#products"
+                className="text-[11px] font-medium text-zinc-600 transition hover:text-black"
+              >
+                Explore features →
+              </Link>
+            </div>
+
+            {/* SMALL TRUST TEXT */}
+            <div className="mt-9 flex items-center gap-3">
+              <div className="flex -space-x-2">
+                {["A", "J", "M", "S"].map((letter, i) => (
+                  <div
+                    key={letter}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#e9e9e9] text-[9px] font-bold text-white ${
+                      ["bg-violet-500", "bg-zinc-700", "bg-purple-400", "bg-neutral-500"][i]
+                    }`}
+                  >
+                    {letter}
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-[10px] text-zinc-600">
+                Built for teams that value their time.
               </p>
-
-              {feature.type === "calendar" && <CalendarIllustration />}
-              {feature.type === "availability" && <AvailabilityIllustration />}
-              {feature.type === "meeting" && <MeetingIllustration />}
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* BENEFITS */}
-      <section id="enterprise" className="border-y border-zinc-200 bg-[#f5f5f5]">
-        <div className="mx-auto max-w-[1120px] px-5 py-24">
-          <div className="text-center">
-            <Badge>▣ Benefits</Badge>
-            <h2 className="mt-5 text-4xl font-bold tracking-[-2px] sm:text-5xl">
-              Your all-purpose scheduling app
-            </h2>
-            <p className="mt-4 text-zinc-500">
-              Discover a variety of our advanced features. Unlimited and free
-              for individuals.
-            </p>
-            <a
-              href="/sign-up"
-              className="mt-6 inline-flex items-center gap-3 rounded-xl bg-zinc-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700"
-            >
-              Sign up <span>›</span>
-            </a>
+            </div>
           </div>
 
-          <div className="mt-12 grid gap-6 md:grid-cols-2">
-            {benefits.map((benefit) => (
-              <article
-                key={benefit.type}
-                className="overflow-hidden rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm transition hover:shadow-md sm:p-8"
-              >
-                <h3 className="text-lg font-bold">{benefit.title}</h3>
-                <p className="mt-2 max-w-lg text-base leading-6 text-zinc-500">
-                  {benefit.description}
-                </p>
-                <BenefitIllustration type={benefit.type} />
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+          {/* RIGHT DASHBOARD */}
+          <div className="relative z-10 mx-auto w-full max-w-[590px] animate-[fadeUp_1s_ease-out] lg:translate-x-8">
 
-      {/* TESTIMONIALS */}
-      <section id="resources" className="mx-auto max-w-[1120px] px-5 py-24">
-        <div className="text-center">
-          <Badge>Testimonials</Badge>
-          <h2 className="mt-5 text-4xl font-bold tracking-[-2px] sm:text-5xl">
-            Don’t take our word for it
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl leading-7 text-zinc-500">
-            Our users are our best ambassadors. Discover why we're the top
-            choice for scheduling meetings.
-          </p>
-        </div>
+            {/* GMAIL FLOATING ICON */}
+            <div className="absolute -right-1 -top-14 z-30 flex h-[62px] w-[62px] rotate-[12deg] items-center justify-center rounded-2xl border border-white/90 bg-white/70 shadow-[0_10px_25px_rgba(0,0,0,0.10)] backdrop-blur-xl transition duration-500 hover:rotate-0 sm:-right-7 sm:-top-12">
+              <svg viewBox="0 0 48 48" className="h-9 w-9">
+                <path fill="#4285F4" d="M6 12v25h7V19z" />
+                <path fill="#34A853" d="M35 19v18h7V12z" />
+                <path fill="#EA4335" d="M6 12l18 14 18-14-5-5L24 17 11 7z" />
+                <path fill="#FBBC04" d="M35 7v9l7-4z" />
+              </svg>
+            </div>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {testimonials.map((item) => (
-            <article
-              key={item.name}
-              className="flex min-h-[230px] flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm"
-            >
-              <h3 className="text-lg font-semibold leading-7">
-                "{item.quote}"
-              </h3>
-              <div className="mt-10 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white">
-                  {item.initials}
+            {/* DASHBOARD WINDOW */}
+            <div className="relative mt-3 overflow-hidden rounded-t-[17px] border border-zinc-200/90 bg-white shadow-[0_20px_65px_rgba(0,0,0,0.12)]">
+
+              {/* BROWSER BAR */}
+              <div className="flex h-[43px] items-center justify-between border-b border-zinc-100 bg-[#fafafa] px-4">
+
+                <div className="flex items-center gap-2">
+                  <span className="h-[7px] w-[7px] rounded-full bg-[#f5a3a3]" />
+                  <span className="h-[7px] w-[7px] rounded-full bg-[#e9d28b]" />
+                  <span className="h-[7px] w-[7px] rounded-full bg-[#a6d9ac]" />
+
+                  <span className="ml-3 text-xs text-zinc-400">‹</span>
+                  <span className="text-xs text-zinc-400">›</span>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold">{item.name}</p>
-                  <p className="text-xs text-zinc-500">{item.role}</p>
+
+                <div className="hidden h-6 w-[45%] items-center justify-center rounded-md border border-zinc-200 bg-white text-[8px] text-zinc-400 sm:flex">
+                  ◉ &nbsp; app.clipp.ai
+                </div>
+
+                <div className="flex gap-2 text-[10px] text-zinc-400">
+                  <span>◉</span>
+                  <span>⋮</span>
                 </div>
               </div>
-            </article>
-          ))}
-        </div>
-      </section>
 
-      {/* INTEGRATIONS */}
-      <section className="mx-auto max-w-[1120px] px-3 pb-20 sm:px-5">
-        <div className="grid items-center gap-12 rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm md:grid-cols-2 md:p-12">
-          <div>
-            <Badge>App store</Badge>
-            <h2 className="mt-5 text-4xl font-bold tracking-[-2px] sm:text-5xl">
-              Connect your favorite apps
-            </h2>
-            <p className="mt-4 leading-7 text-zinc-500">
-              Cal.com has built-in integrations for all the apps you already
-              know and love.
-            </p>
-            <a
-              href="#integrations"
-              className="mt-7 inline-flex items-center gap-3 rounded-full border border-zinc-200 bg-zinc-50 px-5 py-3 text-sm font-medium transition hover:bg-zinc-100"
-            >
-              Explore our apps <span>›</span>
-            </a>
-          </div>
+              {/* APP INTERFACE */}
+              <div className="grid min-h-[440px] grid-cols-[105px_1fr] sm:grid-cols-[155px_1fr]">
 
-          <div id="integrations" className="grid grid-cols-4">
-            {integrations.map((app, index) => (
-              <div
-                key={app.name}
-                className={`flex aspect-square flex-col items-center justify-center gap-2 border-zinc-100 ${
-                  index % 4 !== 3 ? "border-r" : ""
-                } ${
-                  index < 4 ? "border-b" : ""
-                }`}
-              >
-                <span className={`text-4xl font-black ${app.color}`}>
-                  {app.icon}
-                </span>
-                <span className="text-center text-[10px] text-zinc-500">
-                  {app.name}
-                </span>
+                {/* SIDEBAR */}
+                <aside className="border-r border-zinc-100 bg-[#fcfcfc] p-3 sm:p-4">
+
+                  <div className="mb-6 flex items-center gap-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-black text-[11px] text-white">
+                      C
+                    </div>
+                    <span className="hidden text-sm font-bold sm:block">
+                      clipp
+                    </span>
+                  </div>
+
+                  <div className="mb-5 flex items-center gap-2 rounded-md bg-zinc-100 px-2 py-2 text-[9px] font-medium">
+                    <span>＋</span>
+                    <span className="hidden sm:inline">New booking</span>
+                  </div>
+
+                  <p className="mb-3 text-[8px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Workspace
+                  </p>
+
+                  {[
+                    ["▦", "Overview"],
+                    ["▣", "Bookings"],
+                    ["◷", "Availability"],
+                    ["▤", "Event Types"],
+                    ["◎", "Contacts"],
+                  ].map(([icon, item]) => (
+                    <div
+                      key={item}
+                      className={`mb-3 flex items-center gap-2 rounded-md px-1 py-1.5 text-[9px] transition ${
+                        item === "Overview"
+                          ? "bg-violet-50 font-semibold text-violet-700"
+                          : "text-zinc-500 hover:bg-zinc-100"
+                      }`}
+                    >
+                      <span>{icon}</span>
+                      <span className="hidden sm:inline">{item}</span>
+                    </div>
+                  ))}
+
+                  <div className="mt-12 border-t border-zinc-100 pt-4">
+                    <p className="text-[9px] text-zinc-400">⚙ Settings</p>
+                    <p className="mt-3 text-[9px] text-zinc-400">◉ Help</p>
+                  </div>
+                </aside>
+
+                {/* MAIN DASHBOARD */}
+                <div className="min-w-0 bg-white p-3 sm:p-5">
+
+                  {/* DASHBOARD HEADER */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[8px] text-zinc-400 sm:text-[10px]">
+                        Tuesday, December 16
+                      </p>
+                      <h2 className="mt-1 text-sm font-semibold tracking-tight sm:text-lg">
+                        Good morning, Alex
+                      </h2>
+                    </div>
+
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-100 text-[10px] font-bold text-violet-700">
+                      A
+                    </div>
+                  </div>
+
+                  {/* STAT CARDS */}
+                  <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3">
+
+                    <div className="rounded-lg border border-zinc-100 p-2.5 sm:p-3">
+                      <p className="text-[8px] text-zinc-400 sm:text-[9px]">
+                        Total bookings
+                      </p>
+                      <div className="mt-2 flex items-end justify-between">
+                        <span className="text-xl font-semibold">128</span>
+                        <span className="text-[8px] text-emerald-600">↗ 12%</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-zinc-100 p-2.5 sm:p-3">
+                      <p className="text-[8px] text-zinc-400 sm:text-[9px]">
+                        Upcoming meetings
+                      </p>
+                      <div className="mt-2 flex items-end justify-between">
+                        <span className="text-xl font-semibold">08</span>
+                        <span className="text-[8px] text-violet-600">Today</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* CALENDAR */}
+                  <div className="mt-5 rounded-lg border border-zinc-100 p-3 sm:p-4">
+
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-[11px] font-semibold sm:text-sm">
+                          Upcoming bookings
+                        </h3>
+                        <p className="mt-1 text-[8px] text-zinc-400">
+                          Your scheduled meetings
+                        </p>
+                      </div>
+
+                      <button className="rounded-md border border-zinc-200 px-2 py-1 text-[8px] text-zinc-600">
+                        View all →
+                      </button>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+                      {bookings.map((booking) => (
+                        <div
+                          key={booking.name}
+                          className="flex items-center gap-2 border-b border-zinc-50 pb-3 last:border-0 last:pb-0"
+                        >
+                          <span className="w-[53px] shrink-0 text-[8px] text-zinc-400 sm:w-[65px] sm:text-[9px]">
+                            {booking.time}
+                          </span>
+
+                          <div className={`min-w-0 flex-1 rounded-md px-2.5 py-2 ${booking.color}`}>
+                            <p className="truncate text-[8px] font-semibold sm:text-[9px]">
+                              {booking.name}
+                            </p>
+                          </div>
+
+                          <span className="text-[8px] text-zinc-400">
+                            ↗
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* BOTTOM DASHBOARD */}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#fafafa] p-3">
+                    <div>
+                      <p className="text-[9px] font-semibold">
+                        Your booking link
+                      </p>
+                      <p className="mt-1 text-[8px] text-zinc-400">
+                        clipp.ai/alex
+                      </p>
+                    </div>
+
+                    <button className="rounded-md bg-black px-3 py-2 text-[8px] text-white transition hover:bg-zinc-700">
+                      Copy link
+                    </button>
+                  </div>
+                </div>
               </div>
-            ))}
+            </div>
+
+            {/* NOTION FLOATING ICON */}
+            <div className="absolute -bottom-8 -left-5 z-30 flex h-[62px] w-[62px] -rotate-[17deg] items-center justify-center rounded-2xl border border-white/90 bg-white/70 shadow-[0_10px_25px_rgba(0,0,0,0.10)] backdrop-blur-xl transition duration-500 hover:rotate-0 sm:-left-8">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md border-[2px] border-black text-2xl font-black">
+                N
+              </div>
+            </div>
+
           </div>
         </div>
+
+        {/* BOTTOM RIGHT SOFT LIGHT */}
+        <div className="pointer-events-none absolute bottom-0 right-0 z-0 h-72 w-72 rounded-full bg-white/40 blur-[100px]" />
+
       </section>
 
-      {/* FOOTER */}
-      <footer className="border-t border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-[1120px] flex-col justify-between gap-6 px-5 py-10 sm:flex-row sm:items-center">
-          <a href="#" className="text-2xl font-black tracking-tight">
-            Cal.com
-          </a>
-          <p className="text-sm text-zinc-500">
-            © 2026 Cal.com. All rights reserved.
-          </p>
-          <div className="flex gap-6 text-sm text-zinc-500">
-            <a href="#solutions" className="hover:text-black">Solutions</a>
-            <a href="#pricing" className="hover:text-black">Pricing</a>
-            <a href="#resources" className="hover:text-black">Resources</a>
-          </div>
-        </div>
-      </footer>
+      {/* ANIMATION */}
+      <style jsx global>{`
+        @keyframes fadeUp {
+          from {
+            opacity: 0;
+            transform: translateY(24px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
 
-      {/* FLOATING SUPPORT BUTTON */}
-      <button
-        aria-label="Contact support"
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-zinc-950 text-2xl text-white shadow-xl transition hover:scale-105"
-      >
-        ▱
-      </button>
+        html {
+          scroll-behavior: smooth;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          *,
+          *::before,
+          *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+          }
+        }
+      `}</style>
+
     </main>
   );
 }

@@ -6,7 +6,7 @@ import { UserButton, useUser } from "@clerk/nextjs";
 import {
   LayoutDashboard, CalendarDays, Clock3, Settings, ExternalLink,
   CalendarCheck, CalendarClock, CalendarRange, Plus, Menu, X, Users,
-  Workflow, GitBranch, ChartNoAxesCombined, Webhook, Code2, PanelsTopLeft,
+  Workflow, GitBranch, ChartNoAxesCombined, 
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -30,14 +30,6 @@ const groups = [
       { title: "Workflows", href: "/workflows", icon: Workflow },
       { title: "Routing forms", href: "/routing-forms", icon: GitBranch },
       { title: "Analytics", href: "/analytics", icon: ChartNoAxesCombined },
-    ],
-  },
-  {
-    label: "Developers",
-    items: [
-      { title: "Developer", href: "/developer", icon: Code2 },
-      { title: "Embeds", href: "/embed", icon: PanelsTopLeft },
-      { title: "Webhooks", href: "/webhooks", icon: Webhook },
     ],
   },
 ];
@@ -87,18 +79,7 @@ function SidebarContent({
 
   return (
     <>
-      <div className="p-3">
-        <Link
-          href="/event-types/new"
-          onClick={onNavigate}
-          aria-label="Create event type"
-          className="flex h-10 items-center justify-center gap-2 rounded-lg border border-dashed text-sm font-medium hover:border-primary hover:text-primary"
-        >
-          <Plus size={16} />
-          <span className={hide}>Create event type</span>
-        </Link>
-      </div>
-
+      
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {groups.map((group) => (
           <div key={group.label} className="mt-4 space-y-0.5 first:mt-1">
@@ -135,7 +116,7 @@ function Brand({ rail = false }: { rail?: boolean }) {
         <CalendarDays size={18} />
       </span>
       <span className={`font-semibold tracking-tight ${rail ? "md:hidden lg:inline" : ""}`}>
-        CalClone
+        Cal
       </span>
     </Link>
   );

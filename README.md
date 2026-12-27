@@ -237,7 +237,7 @@ Protect API keys and webhook secrets carefully.
 The following is a high-level representation. Your actual repository may contain additional files and folders.
 
 ```text
-cal-clone/
+calendrop/
 │
 ├── prisma/
 │   ├── migrations/
