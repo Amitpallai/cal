@@ -101,6 +101,7 @@ async function BookingsContent() {
 
   return (
     <BookingsClient
+      now={new Date().getTime()}
       bookings={serializedBookings}
       recurringSeries={serializedSeries}
     />

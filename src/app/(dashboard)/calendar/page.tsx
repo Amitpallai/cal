@@ -43,6 +43,7 @@ async function CalendarContent() {
 
   return (
     <CalendarClient
+      now={new Date().getTime()}
       bookings={serializedBookings}
       timezone={user.timezone || "Asia/Kolkata"}
     />

@@ -130,7 +130,7 @@ export default function WorkflowsPage() {
   }, []);
 
   useEffect(() => {
-    void loadWorkflows();
+    void Promise.resolve().then(() => loadWorkflows());
   }, [loadWorkflows]);
 
   const loadRuns = useCallback(async (workflow: WorkflowItem) => {
@@ -304,12 +304,7 @@ export default function WorkflowsPage() {
     <main className="mx-auto w-full max-w-6xl space-y-7 p-5 md:p-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <Workflow className="h-4 w-4" />
-            Automation
-            <span>/</span>
-            <span className="text-foreground">Workflows</span>
-          </div>
+           
 
           <h1 className="text-2xl font-semibold tracking-tight">
             Automated workflows
@@ -591,7 +586,7 @@ export default function WorkflowsPage() {
                       </span>
                     </div>
                     {run.error && (
-                      <p className="mt-1 break-words text-xs text-destructive">
+                      <p className="mt-1 wrap-break-word text-xs text-destructive">
                         {run.error}
                       </p>
                     )}

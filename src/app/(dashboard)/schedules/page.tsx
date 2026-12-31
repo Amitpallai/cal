@@ -100,7 +100,7 @@ export default function SchedulesPage() {
   }, []);
 
   useEffect(() => {
-    void loadSchedules();
+    void Promise.resolve().then(() => loadSchedules());
   }, [loadSchedules]);
 
   const filteredSchedules = useMemo(() => {
@@ -270,13 +270,6 @@ export default function SchedulesPage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarDays className="h-4 w-4" />
-            Scheduling
-            <span>/</span>
-            <span className="text-foreground">Schedules</span>
-          </div>
-
           <h1 className="text-2xl font-semibold tracking-tight">
             Availability schedules
           </h1>

@@ -1,7 +1,9 @@
-﻿"use client";
+"use client";
+
+/* eslint-disable @next/next/no-html-link-for-pages -- Zoom OAuth requires a full-page redirect. */
 
 import { useState } from "react";
-import { Video, Unplug, Loader2, CheckCircle2 } from "lucide-react";
+import { Video, Unplug, Loader2 } from "lucide-react";
 import { disconnectZoom } from "./actions";
 
 type Props = {

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -71,7 +71,7 @@ export default function DeveloperPage() {
   }, []);
 
   useEffect(() => {
-    void loadKeys();
+    void Promise.resolve().then(() => loadKeys());
   }, [loadKeys]);
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {

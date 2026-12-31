@@ -1,15 +1,15 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Monitor } from "lucide-react";
 
 export default function ThemeSettings() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    void Promise.resolve().then(() => setMounted(true));
   }, []);
 
   return (
@@ -40,9 +40,9 @@ export default function ThemeSettings() {
           onChange={(event) => setTheme(event.target.value)}
           className="h-10 w-full rounded-lg border bg-background px-3 text-sm sm:w-48"
         >
-          <option value="light">☀️ Light</option>
-          <option value="dark">🌙 Dark</option>
-          <option value="system">💻 System default</option>
+          <option value="light">?? Light</option>
+          <option value="dark">?? Dark</option>
+          <option value="system">?? System default</option>
         </select>
       </div>
     </section>

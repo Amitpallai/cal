@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -64,10 +64,6 @@ export default function DashboardHeader() {
           : "Workspace");
 
   useEffect(() => {
-    setResults([]);
-    setError("");
-    setSelected(0);
-    setLoading(query.length >= 2);
     if (query.length < 2) return;
 
     const controller = new AbortController();
@@ -110,8 +106,16 @@ export default function DashboardHeader() {
     if (mobileOpen) inputRef.current?.focus();
   }, [mobileOpen]);
 
+  function updateSearch(value: string) {
+    setSearch(value);
+    setResults([]);
+    setError("");
+    setSelected(0);
+    setLoading(value.trim().length >= 2);
+  }
+
   function close() {
-    setSearch("");
+    updateSearch("");
     setFocused(false);
     setMobileOpen(false);
     inputRef.current?.blur();
@@ -136,7 +140,7 @@ export default function DashboardHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/90 px-2 backdrop-blur sm:px-4 lg:px-6">
-      <MobileNav />
+      <MobileNav key={pathname} />
 
       <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">
         {pageTitle}
@@ -164,7 +168,7 @@ export default function DashboardHeader() {
             <input
               ref={inputRef}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => updateSearch(e.target.value)}
               onFocus={() => setFocused(true)}
               onKeyDown={onKeyDown}
               placeholder="Search bookings, events..."
@@ -176,7 +180,7 @@ export default function DashboardHeader() {
               className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm"
             />
             {search ? (
-              <button type="button" onClick={() => { setSearch(""); inputRef.current?.focus(); }} aria-label="Clear search">
+              <button type="button" onClick={() => { updateSearch(""); inputRef.current?.focus(); }} aria-label="Clear search">
                 <X size={15} />
               </button>
             ) : (

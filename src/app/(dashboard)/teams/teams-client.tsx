@@ -106,11 +106,7 @@ export default function TeamsClient() {
     <div className="mx-auto w-full max-w-7xl space-y-8 p-4 md:p-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <Building2 className="h-4 w-4" />
-            Workspace
-          </div>
-
+          
           <h1 className="text-3xl font-semibold tracking-tight">
             Teams
           </h1>

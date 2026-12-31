@@ -332,8 +332,8 @@ export default function EventSettingsForm({
             ))}
           </select>
           <p className="text-xs text-muted-foreground">
-            Changes to this schedule's availability will affect this
-            event's booking slots.
+            Changes to this schedule&apos;s availability will affect this
+            event&apos;s booking slots.
           </p>
         </div>
       </SettingsSection>

@@ -72,6 +72,7 @@ type RecurringSeries = {
 };
 
 type Props = {
+  now: number;
   bookings: Booking[];
   recurringSeries: RecurringSeries[];
 };
@@ -195,6 +196,7 @@ function SummaryCard({
 }
 
 export default function BookingsClient({
+  now,
   bookings,
   recurringSeries,
 }: Props) {
@@ -205,8 +207,6 @@ export default function BookingsClient({
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [processingId, setProcessingId] = useState<string | null>(null);
-
-  const now = Date.now();
 
   const upcomingCount = bookings.filter(
     (booking) =>
@@ -376,12 +376,6 @@ export default function BookingsClient({
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarDays className="h-4 w-4" />
-            Scheduling
-            <span>/</span>
-            <span className="text-foreground">Bookings</span>
-          </div>
 
           <h1 className="text-2xl font-semibold tracking-tight">
             Bookings

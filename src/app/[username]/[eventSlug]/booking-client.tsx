@@ -55,6 +55,30 @@ type AvailableSlot = {
   displayTime: string;
 };
 
+function isAvailableSlot(value: unknown): value is AvailableSlot {
+  if (!value || typeof value !== "object") return false;
+
+  const slot = value as Record<string, unknown>;
+
+  if (
+    typeof slot.startTime !== "string" ||
+    typeof slot.endTime !== "string" ||
+    typeof slot.date !== "string" ||
+    typeof slot.displayTime !== "string"
+  ) {
+    return false;
+  }
+
+  const start = new Date(slot.startTime).getTime();
+  const end = new Date(slot.endTime).getTime();
+
+  return (
+    Number.isFinite(start) &&
+    Number.isFinite(end) &&
+    end > start
+  );
+}
+
 function getVisitorDateKey(isoDate: string, timezone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
@@ -145,71 +169,113 @@ export default function PublicBookingPage({
     [],
   );
 
-  useEffect(() => {
-    if (!username || !eventSlug) {
-      setLoading(false);
-      setError("Booking URL information is missing.");
-      return;
-    }
+ useEffect(() => {
+  const controller = new AbortController();
 
-    let cancelled = false;
+  async function loadAvailability() {
+    setLoading(true);
+    setError("");
+    setSlots([]);
+    setSelectedSlot(null);
+    setSelectedDate("");
 
-    async function loadAvailability() {
-      try {
-        setLoading(true);
-        setError("");
-        setSelectedSlot(null);
+    try {
+      const params = new URLSearchParams({
+        username,
+        eventSlug,
+        days: "30",
+      });
 
-        const params = new URLSearchParams({
-          username,
-          eventSlug,
-          days: "30",
-        });
-
-        const response = await fetch(`/api/availability?${params.toString()}`, {
+      const response = await fetch(
+        `/api/availability?${params.toString()}`,
+        {
+          method: "GET",
           cache: "no-store",
-        });
+          signal: controller.signal,
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
 
-        const data = await response.json();
+      const data: unknown = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.error || "Unable to load available times.");
-        }
+      if (!response.ok) {
+        const message =
+          data &&
+          typeof data === "object" &&
+          "error" in data &&
+          typeof data.error === "string"
+            ? data.error
+            : "Unable to load available appointments.";
 
-        if (cancelled) return;
+        throw new Error(message);
+      }
 
-        const receivedSlots: AvailableSlot[] = Array.isArray(data.slots)
-          ? data.slots
-          : [];
+      if (
+        !data ||
+        typeof data !== "object" ||
+        !("slots" in data) ||
+        !Array.isArray(data.slots)
+      ) {
+        throw new Error(
+          "The availability server returned an invalid response.",
+        );
+      }
 
-        setSlots(receivedSlots);
+      const receivedSlots = data.slots.filter(isAvailableSlot);
 
-        const groupedDates = Array.from(
-          new Set(
-            receivedSlots.map((slot) =>
-              getVisitorDateKey(slot.startTime, visitorTimezone),
-            ),
+      const validSlots = receivedSlots
+        .filter((slot) => {
+          try {
+            getVisitorDateKey(slot.startTime, visitorTimezone);
+            return true;
+          } catch {
+            return false;
+          }
+        })
+        .sort(
+          (a, b) =>
+            new Date(a.startTime).getTime() -
+            new Date(b.startTime).getTime(),
+        );
+
+      if (controller.signal.aborted) return;
+
+      setSlots(validSlots);
+
+      const groupedDates = Array.from(
+        new Set(
+          validSlots.map((slot) =>
+            getVisitorDateKey(slot.startTime, visitorTimezone),
           ),
-        ).sort();
+        ),
+      ).sort();
 
-        setSelectedDate(groupedDates[0] || "");
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Unable to load availability.",
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+      setSelectedDate(groupedDates[0] ?? "");
+    } catch (err) {
+      if (controller.signal.aborted) return;
+
+      console.error("Availability loading failed:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load available appointments.",
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
       }
     }
+  }
 
-    loadAvailability();
+  void loadAvailability();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [username, eventSlug, visitorTimezone, reloadKey]);
+  return () => {
+    controller.abort();
+  };
+}, [username, eventSlug, visitorTimezone, reloadKey]);
 
   const slotsByDate = useMemo(() => {
     const grouped: Record<string, AvailableSlot[]> = {};
@@ -314,22 +380,7 @@ export default function PublicBookingPage({
   return (
     <main className={`min-h-screen text-slate-900 ${embed ? "bg-transparent p-0" : "bg-[#f8f9fb] px-3 py-6 sm:px-6 sm:py-10"}`}>
       <div className={embed ? "w-full" : "mx-auto max-w-6xl"}>
-        {!embed && <div className="mb-6 flex items-center justify-between px-1">
-          <a
-            href={`/${username}/${eventSlug}`}
-            className="flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-800"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
-              {getInitials(hostName).slice(0, 1) || "C"}
-            </span>
-            {hostName}
-          </a>
-
-          <span className="flex items-center gap-1.5 text-xs text-slate-500">
-            <ShieldCheck size={14} />
-            Secure booking
-          </span>
-        </div>}
+        
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_40px_rgba(15,23,42,0.05)]">
           <div className="grid md:grid-cols-[310px_minmax(0,1fr)]">
@@ -386,7 +437,7 @@ export default function PublicBookingPage({
                             : "In-person meeting"}
                       </p>
 
-                      <p className="mt-1 whitespace-pre-wrap break-words text-slate-500">
+                      <p className="mt-1 whitespace-pre-wrap wrap-break-word text-slate-500">
                         {event.location?.trim() ||
                           (event.meetingProvider === "GOOGLE_MEET"
                             ? "Online meeting details will be shared by the host."
@@ -405,7 +456,7 @@ export default function PublicBookingPage({
                   Time zone
                 </div>
 
-                <p className="mt-2 break-words text-sm text-slate-600">
+                <p className="mt-2 wrap-break-word text-sm text-slate-600">
                   {visitorTimezone}
                 </p>
 
@@ -558,7 +609,7 @@ export default function PublicBookingPage({
                             : "bg-emerald-100 text-emerald-700"
                         }`}
                       >
-                        {step === 1 ? "1" : "✓"}
+                       1
                       </span>
                       <span className="text-sm font-semibold text-slate-800">
                         Date and time

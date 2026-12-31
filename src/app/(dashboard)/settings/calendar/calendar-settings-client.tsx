@@ -275,6 +275,8 @@ export default function CalendarSettingsClient({
             prevent double bookings automatically.
           </p>
 
+          {/* OAuth requires a full-page browser redirect. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/api/calendar/google/connect"
             className="mt-6 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"

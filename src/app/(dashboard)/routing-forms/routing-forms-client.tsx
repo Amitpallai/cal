@@ -120,7 +120,7 @@ export default function RoutingFormsClient() {
   }, []);
 
   useEffect(() => {
-    void loadData();
+    void Promise.resolve().then(() => loadData());
   }, [loadData]);
 
   function resetEditor() {
@@ -325,12 +325,7 @@ export default function RoutingFormsClient() {
     <main className="mx-auto w-full max-w-6xl space-y-7 p-5 md:p-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <GitBranch className="h-4 w-4" />
-            Automation
-            <span>/</span>
-            <span className="text-foreground">Routing forms</span>
-          </div>
+          
           <h1 className="text-2xl font-semibold tracking-tight">
             Routing forms
           </h1>

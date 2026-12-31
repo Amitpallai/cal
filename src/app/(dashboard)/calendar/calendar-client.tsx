@@ -24,6 +24,7 @@ type Booking = {
 };
 
 type Props = {
+  now: number;
   bookings: Booking[];
   timezone: string;
 };
@@ -152,6 +153,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function CalendarClient({
+  now,
   bookings,
   timezone,
 }: Props) {
@@ -161,7 +163,7 @@ export default function CalendarClient({
 
   const [view, setView] = useState<View>("month");
 
-  const todayKey = dateKey(new Date(), timezone);
+  const todayKey = dateKey(new Date(now), timezone);
   const selectedKey = calendarDateKey(selectedDate);
 
   const bookingsByDate = useMemo(() => {
@@ -206,7 +208,10 @@ export default function CalendarClient({
     );
   }, [selectedDate, view]);
 
-  const selectedBookings = bookingsByDate.get(selectedKey) || [];
+  const selectedBookings = useMemo(
+    () => bookingsByDate.get(selectedKey) || [],
+    [bookingsByDate, selectedKey]
+  );
 
   const sortedSelectedBookings = useMemo(
     () =>
@@ -257,7 +262,7 @@ export default function CalendarClient({
 
   const totalUpcoming = bookings.filter(
     (booking) =>
-      new Date(booking.startTime).getTime() > Date.now() &&
+      new Date(booking.startTime).getTime() > now &&
       ["PENDING", "CONFIRMED"].includes(booking.status)
   ).length;
 
@@ -270,12 +275,7 @@ export default function CalendarClient({
       {/* Page header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarDays className="h-4 w-4" />
-            Scheduling
-            <span>/</span>
-            <span className="text-foreground">Calendar</span>
-          </div>
+          
 
           <h1 className="text-2xl font-semibold tracking-tight">
             Calendar

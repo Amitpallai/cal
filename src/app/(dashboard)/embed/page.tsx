@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -59,8 +59,10 @@ export default function EmbedPage() {
   }, []);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
-    void loadEventTypes();
+    void Promise.resolve().then(() => {
+      setOrigin(window.location.origin);
+      void loadEventTypes();
+    });
   }, [loadEventTypes]);
 
   const selectedEvent = eventTypes.find((item) => item.id === selectedId);
@@ -259,7 +261,7 @@ export default function EmbedPage() {
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
           <li>Select an active event type above.</li>
           <li>Copy the generated iframe code.</li>
-          <li>Paste it into your website's HTML where you want the booking calendar.</li>
+          <li>Paste it into your website&apos;s HTML where you want the booking calendar.</li>
           <li>Adjust the iframe height if your website needs more or less space.</li>
         </ol>
         <p className="mt-4 text-xs leading-5 text-muted-foreground">

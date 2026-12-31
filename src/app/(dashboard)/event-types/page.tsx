@@ -136,11 +136,6 @@ export default function EventTypesPage() {
     <div className="mx-auto w-full max-w-[1400px] space-y-7 p-5 md:p-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Workspace</span>
-            <span>/</span>
-            <span className="text-foreground">Event types</span>
-          </div>
 
           <h1 className="text-2xl font-semibold tracking-tight">
             Event types

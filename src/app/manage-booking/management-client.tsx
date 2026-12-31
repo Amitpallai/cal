@@ -50,6 +50,7 @@ type BookingDetails = {
 };
 
 type ManagementClientProps = {
+  now: number;
   token: string;
   booking: BookingDetails;
 };
@@ -199,6 +200,7 @@ function getMeetingDetails(provider: string) {
 }
 
 export default function ManagementClient({
+  now,
   token,
   booking: initialBooking,
 }: ManagementClientProps) {
@@ -218,7 +220,7 @@ export default function ManagementClient({
   const [showReschedule, setShowReschedule] = useState(false);
 
   const isUpcoming =
-    new Date(booking.startTime).getTime() > Date.now();
+    new Date(booking.startTime).getTime() > now;
 
   const canManage =
     isUpcoming &&

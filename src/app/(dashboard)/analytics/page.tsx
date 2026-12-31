@@ -217,13 +217,7 @@ async function AnalyticsContent() {
     <div className="mx-auto w-full max-w-7xl space-y-7 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Link
-            href="/dashboard"
-            className="mb-3 inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft size={15} />
-            Dashboard
-          </Link>
+          
           <h1 className="text-2xl font-semibold tracking-tight">
             Booking analytics
           </h1>

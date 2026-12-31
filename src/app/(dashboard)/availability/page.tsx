@@ -161,10 +161,6 @@ export default function AvailabilityPage() {
   const [isPending, startTransition] = useTransition();
 
   const loadAvailability = useCallback(async (id?: string) => {
-    setLoading(true);
-    setError("");
-    setSuccess("");
-
     try {
       const result = await getAvailability(id);
 
@@ -191,7 +187,7 @@ export default function AvailabilityPage() {
   }, []);
 
   useEffect(() => {
-    void loadAvailability();
+    void Promise.resolve().then(() => loadAvailability());
   }, [loadAvailability]);
 
   const activeDays = useMemo(
@@ -279,6 +275,9 @@ export default function AvailabilityPage() {
 
   function handleScheduleChange(id: string) {
     if (isPending || loading || id === scheduleId) return;
+    setLoading(true);
+    setError("");
+    setSuccess("");
 
     startTransition(async () => {
       await loadAvailability(id);
@@ -384,12 +383,6 @@ export default function AvailabilityPage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <CalendarDays className="size-3.5" />
-            Scheduling
-            <span>/</span>
-            <span className="text-foreground">Availability</span>
-          </div>
 
           <h1 className="text-2xl font-semibold tracking-tight">
             Availability
@@ -574,7 +567,7 @@ export default function AvailabilityPage() {
               Weekly hours
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Set the hours when you're available for bookings.
+              Set the hours when you&apos;re available for bookings.
             </p>
           </div>
 

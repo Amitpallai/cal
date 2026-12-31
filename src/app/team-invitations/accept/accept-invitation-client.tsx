@@ -56,7 +56,7 @@ export default function AcceptInvitationClient({ token }: Props) {
 
           <div className="text-center">
             <h1 className="text-2xl font-semibold tracking-tight">
-              You're invited!
+              You&apos;re invited!
             </h1>
 
             <p className="mt-2 text-sm text-muted-foreground">

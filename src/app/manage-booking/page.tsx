@@ -63,6 +63,7 @@ async function ManageBookingContent({
 
   return (
     <ManagementClient
+      now={new Date().getTime()}
       token={token}
       booking={{
         title: booking.eventType.title,

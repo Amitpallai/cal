@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 const features = [
   {
@@ -484,15 +485,15 @@ export default function Home() {
           </div>
 
           <div className="hidden items-center gap-5 sm:flex">
-            <a href="/sign-in" className="text-sm font-semibold">
+            <Link href="/sign-in" className="text-sm font-semibold">
               Sign in
-            </a>
-            <a
+            </Link>
+            <Link
               href="/sign-up"
               className="primary-button rounded-xl bg-zinc-950 px-5 py-3 text-sm font-semibold text-white"
             >
               Get Started
-            </a>
+            </Link>
           </div>
 
           <button
@@ -522,14 +523,14 @@ export default function Home() {
 
               <hr className="border-zinc-100" />
 
-              <a href="/sign-in" onClick={closeMenu}>Sign in</a>
-              <a
+              <Link href="/sign-in" onClick={closeMenu}>Sign in</Link>
+              <Link
                 href="/sign-up"
                 onClick={closeMenu}
                 className="rounded-xl bg-zinc-950 p-3 text-center text-white"
               >
                 Get Started
-              </a>
+              </Link>
             </div>
           </div>
         )}
@@ -555,20 +556,20 @@ export default function Home() {
             </p>
 
             <div className="hero-delay mt-7 flex flex-col gap-3 sm:flex-row">
-              <a
+              <Link
                 href="/sign-up"
                 className="primary-button flex h-12 items-center justify-center gap-2 rounded-xl bg-zinc-950 px-6 text-sm font-semibold text-white"
               >
                 <span className="text-lg text-blue-400">G</span>
                 Sign up with Google
-              </a>
+              </Link>
 
-              <a
+              <Link
                 href="/sign-up"
                 className="flex h-12 items-center justify-center rounded-xl border border-zinc-300 bg-zinc-100 px-7 text-sm font-semibold transition hover:bg-zinc-200"
               >
                 Sign up with email
-              </a>
+              </Link>
             </div>
 
             <p className="hero-delay mt-4 text-center text-xs text-zinc-400 sm:max-w-[380px]">
@@ -656,12 +657,12 @@ export default function Home() {
               for individuals.
             </p>
 
-            <a
+            <Link
               href="/sign-up"
               className="primary-button mt-6 inline-flex items-center gap-3 rounded-xl bg-zinc-950 px-6 py-3 text-sm font-semibold text-white"
             >
               Sign up <span>›</span>
-            </a>
+            </Link>
           </div>
 
           <div className="mt-12 grid gap-6 md:grid-cols-2">
@@ -696,7 +697,7 @@ export default function Home() {
           </h2>
 
           <p className="mx-auto mt-4 max-w-xl leading-7 text-zinc-500">
-            Our users are our best ambassadors. Discover why we're the top
+            Our users are our best ambassadors. Discover why we&apos;re the top
             choice for scheduling meetings.
           </p>
         </div>
@@ -709,7 +710,7 @@ export default function Home() {
               className="reveal-card hover-card flex min-h-[230px] flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm"
             >
               <h3 className="text-lg font-semibold leading-7">
-                "{item.quote}"
+                &quot;{item.quote}&quot;
               </h3>
 
               <div className="mt-10 flex items-center gap-3">

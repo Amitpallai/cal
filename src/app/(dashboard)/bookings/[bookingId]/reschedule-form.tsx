@@ -340,7 +340,7 @@ export default function RescheduleForm({
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  All times are shown in the host's timezone.
+                  All times are shown in the host&apos;s timezone.
                 </p>
               </div>
             )}

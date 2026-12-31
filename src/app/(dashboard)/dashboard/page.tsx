@@ -388,19 +388,13 @@ export default function DashboardPage() {
     <div className="mx-auto w-full max-w-[1440px] px-5 py-7 md:px-8 md:py-8">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Workspace</span>
-            <span>/</span>
-            <span className="text-foreground">Overview</span>
-          </div>
+          
 
           <h1 className="text-2xl font-semibold tracking-tight">
             Welcome back
           </h1>
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            Here's an overview of your scheduling activity.
-          </p>
+           
 
           <Suspense fallback={<div className="mt-2 h-4 w-36 animate-pulse rounded bg-muted" />}>
             <DashboardDate />

@@ -130,7 +130,7 @@ export default function OverridesClient({ schedules }: Props) {
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const [isPending, startTransition] = useTransition();
 
@@ -175,7 +175,7 @@ export default function OverridesClient({ schedules }: Props) {
   }, [scheduleId, today]);
 
   useEffect(() => {
-    void loadOverrides();
+    void Promise.resolve().then(() => loadOverrides());
   }, [loadOverrides]);
 
   function clearFeedback() {
@@ -749,7 +749,10 @@ export default function OverridesClient({ schedules }: Props) {
 
           <button
             type="button"
-            onClick={() => void loadOverrides()}
+            onClick={() => {
+              setLoading(true);
+              void loadOverrides();
+            }}
             disabled={loading || isPending}
             className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition hover:bg-muted disabled:opacity-50"
           >
