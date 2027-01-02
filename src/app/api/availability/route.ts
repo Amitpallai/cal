@@ -38,15 +38,43 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json(
-      { slots },
       {
-        headers: {
-          "Cache-Control": "no-store",
+        slots,
+        diagnostics: {
+          status: slots.length > 0 ? "available" : "no_slots",
+          message:
+            slots.length > 0
+              ? "Available booking times were found."
+              : "No booking times are currently available.",
         },
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
       },
     );
   } catch (error) {
     console.error("Availability API error:", error);
+
+    if (
+      error instanceof Error &&
+      error.name === "AvailabilityCalendarError"
+    ) {
+      return NextResponse.json(
+        {
+          slots: [],
+          diagnostics: {
+            status: "calendar_error",
+            message:
+              "Calendar availability could not be checked. Please try again later.",
+          },
+          error: "Calendar integration unavailable.",
+        },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store" },
+        },
+      );
+    }
 
     return NextResponse.json(
       { error: "Unable to load availability." },

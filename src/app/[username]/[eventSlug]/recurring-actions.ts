@@ -1,4 +1,4 @@
-
+﻿
 "use server";
 
 import { addDays } from "date-fns";
@@ -490,6 +490,13 @@ export async function createRecurringBooking(
             notes: data.notes || null,
             hostId: event.userId,
             eventTypeId: event.id,
+            activities: {
+              create: {
+                action: "CREATED",
+                actorType: "ATTENDEE",
+                description: "Recurring booking created by attendee.",
+              },
+            },
             recurrenceSeriesId: series.id,
             recurrenceIndex: index,
             manageTokenHash: token.tokenHash,
@@ -536,3 +543,4 @@ export async function createRecurringBooking(
     };
   }
 }
+

@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { updateEventSettings } from "./action";
+import { updateEventSettings, getEventAvailabilityDiagnostics } from "./action";
 
 type EventSettings = {
   id: string;
@@ -123,6 +123,35 @@ export default function EventSettingsForm({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [diagnosticPending, startDiagnosticTransition] = useTransition();
+  const [diagnostics, setDiagnostics] = useState<{
+    slotsFound: number;
+    diagnostics: Record<string, { dates: string[]; blockedSlots: number; occurrences: number }>;
+  } | null>(null);
+  const [diagnosticError, setDiagnosticError] = useState("");
+
+  function handleRunDiagnostics() {
+    setDiagnostics(null);
+    setDiagnosticError("");
+
+    startDiagnosticTransition(async () => {
+      try {
+        const result = await getEventAvailabilityDiagnostics(event.id);
+
+        if (!result.success) {
+          setDiagnosticError(result.error);
+          return;
+        }
+
+        setDiagnostics({
+          slotsFound: result.slotsFound,
+          diagnostics: result.diagnostics,
+        });
+      } catch {
+        setDiagnosticError("Unable to run availability diagnostics.");
+      }
+    });
+  }
 
   function handleSave() {
     setError("");
@@ -550,6 +579,84 @@ export default function EventSettingsForm({
         </div>
       </SettingsSection>
 
+      <SettingsSection
+        icon={CalendarClock}
+        title="Availability diagnostics"
+        description="Check the next 30 days to understand why booking times may be unavailable."
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">
+            Run a private availability check for this event type.
+          </p>
+          <button
+            type="button"
+            onClick={handleRunDiagnostics}
+            disabled={diagnosticPending}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {diagnosticPending && (
+              <Loader2 className="size-4 animate-spin" />
+            )}
+            {diagnosticPending ? "Checking..." : "Run diagnostics"}
+          </button>
+        </div>
+
+        {diagnosticError && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            {diagnosticError}
+          </p>
+        )}
+
+        {diagnostics && (
+          <div className="space-y-4">
+            <div className="rounded-lg border bg-muted/30 p-4">
+              <p className="text-xs text-muted-foreground">
+                Available booking slots in the next 30 days
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {diagnostics.slotsFound}
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold">Availability blockers</h3>
+                <div className="flex gap-5 text-xs font-medium text-muted-foreground">
+                  <span className="w-16 text-right">Dates</span>
+                  <span className="w-20 text-right">Blocked slots</span>
+                </div>
+              </div>
+
+              {([
+                ["booking_limit", "Daily or weekly booking limit"],
+                ["date_unavailable", "Dates marked unavailable"],
+                ["no_working_hours", "No working hours configured"],
+                ["minimum_notice", "Minimum notice period"],
+                ["booking_conflict", "Conflicts with existing bookings"],
+                ["calendar_conflict", "Conflicts with external calendar"],
+                ["no_schedule", "No schedule configured"],
+                ["event_not_found", "Event type unavailable"],
+              ] as const).map(([key, label]) => {
+                const item = diagnostics.diagnostics[key];
+
+                return (
+                  <div key={key} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0 text-muted-foreground">{label}</span>
+                    <div className="flex shrink-0 gap-5 font-medium tabular-nums">
+                      <span className="w-16 text-right">{item.dates.length}</span>
+                      <span className="w-20 text-right">{item.blockedSlots}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              Dates are counted once per blocker. Blocked slots count individual candidate times rejected by that blocker. Multiple blockers can affect the same date or time.
+            </p>
+          </div>
+        )}
+      </SettingsSection>
       <div className="sticky bottom-3 z-10 flex flex-col-reverse gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted-foreground">
           Changes apply after you save your settings.

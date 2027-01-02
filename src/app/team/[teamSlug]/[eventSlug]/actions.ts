@@ -476,7 +476,7 @@ export async function createTeamBooking(input: BookingInput) {
             OR: [
               { hostId: { in: selectedHosts } },
               {
-                teamHosts: {
+            teamHosts: {
                   some: {
                     userId: { in: selectedHosts },
                   },
@@ -574,7 +574,7 @@ export async function createTeamBooking(input: BookingInput) {
               OR: [
                 { hostId: userId },
                 {
-                  teamHosts: {
+            teamHosts: {
                     some: { userId },
                   },
                 },
@@ -618,7 +618,7 @@ export async function createTeamBooking(input: BookingInput) {
                 OR: [
                   { hostId: userId },
                   {
-                    teamHosts: {
+            teamHosts: {
                       some: { userId },
                     },
                   },
@@ -650,6 +650,13 @@ export async function createTeamBooking(input: BookingInput) {
             eventTypeId: event.id,
             manageTokenHash: tokenData.tokenHash,
             manageTokenExpiresAt: tokenData.expiresAt,
+            activities: {
+              create: {
+                action: "CREATED",
+                actorType: "ATTENDEE",
+                description: "Team booking created by attendee.",
+              },
+            },
             teamHosts: {
               create: selectedHosts
                 .filter((userId) => userId !== primaryHostId)
@@ -713,6 +720,8 @@ export async function createTeamBooking(input: BookingInput) {
     )}`,
   };
 }
+
+
 
 
 

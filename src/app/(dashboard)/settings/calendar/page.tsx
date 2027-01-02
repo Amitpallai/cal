@@ -33,6 +33,7 @@ async function CalendarSettingsContent() {
       createdAt: true,
     },
   });
+
   const connections = await prisma.calendarConnection.findMany({
     where: {
       userId: user.id,
@@ -43,6 +44,10 @@ async function CalendarSettingsContent() {
       email: true,
       calendarId: true,
       syncEnabled: true,
+      syncStatus: true,
+      lastSyncAttemptAt: true,
+      lastSuccessfulSyncAt: true,
+      lastSyncError: true,
       createdAt: true,
     },
     orderBy: {
@@ -52,7 +57,6 @@ async function CalendarSettingsContent() {
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-8 p-5 md:p-8">
-      {/* Header */}
       <div className="space-y-4">
         <Link
           href="/settings"
@@ -88,7 +92,6 @@ async function CalendarSettingsContent() {
         </div>
       </div>
 
-      {/* Information */}
       <section className="grid gap-3 sm:grid-cols-2">
         <div className="flex gap-3 rounded-xl border bg-card p-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
@@ -123,7 +126,6 @@ async function CalendarSettingsContent() {
         </div>
       </section>
 
-      {/* Connections */}
       <section className="space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
           <div>
@@ -151,7 +153,7 @@ export default function CalendarSettingsPage() {
           <div className="h-7 w-56 animate-pulse rounded-md bg-muted" />
           <div className="h-4 w-80 animate-pulse rounded-md bg-muted" />
           <div className="mt-8 h-32 animate-pulse rounded-xl bg-muted" />
-          <div className="h-64 animate-pulse rounded-xl bg-muted" />
+          <div className="h-64 rounded-xl bg-muted" />
         </main>
       }
     >
@@ -159,4 +161,3 @@ export default function CalendarSettingsPage() {
     </Suspense>
   );
 }
-

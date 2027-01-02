@@ -32,6 +32,10 @@ type CalendarConnection = {
   email: string;
   calendarId: string;
   syncEnabled: boolean;
+  syncStatus: string;
+  lastSyncAttemptAt: Date | null;
+  lastSuccessfulSyncAt: Date | null;
+  lastSyncError: string | null;
   createdAt: Date;
 };
 
@@ -45,6 +49,22 @@ type CalendarOption = {
 type Props = {
   connections: CalendarConnection[];
 };
+
+function formatDate(date: Date | null) {
+  if (!date) return "Never";
+
+  return new Date(date).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+function getHealth(connection: CalendarConnection) {
+  if (!connection.syncEnabled) return "DISABLED";
+  if (connection.syncStatus === "ERROR") return "ERROR";
+  if (connection.syncStatus === "HEALTHY") return "HEALTHY";
+  return "UNKNOWN";
+}
 
 export default function CalendarSettingsClient({
   connections: initialConnections,
@@ -139,7 +159,7 @@ export default function CalendarSettingsClient({
     try {
       const result = await selectGoogleCalendar(
         connectionId,
-        calendarId
+        calendarId,
       );
 
       if (!result.success) {
@@ -151,8 +171,8 @@ export default function CalendarSettingsClient({
         previous.map((connection) =>
           connection.id === connectionId
             ? { ...connection, calendarId }
-            : connection
-        )
+            : connection,
+        ),
       );
 
       setMessage(connectionId, "Calendar selection saved.");
@@ -177,13 +197,13 @@ export default function CalendarSettingsClient({
     try {
       const result = await setGoogleCalendarSync(
         connectionId,
-        enabled
+        enabled,
       );
 
       if (!result.success) {
         setMessage(
           connectionId,
-          result.error ?? "Unable to update calendar settings."
+          result.error ?? "Unable to update calendar settings.",
         );
         return;
       }
@@ -192,15 +212,15 @@ export default function CalendarSettingsClient({
         previous.map((connection) =>
           connection.id === connectionId
             ? { ...connection, syncEnabled: enabled }
-            : connection
-        )
+            : connection,
+        ),
       );
 
       setMessage(
         connectionId,
         enabled
           ? "Calendar conflict checking enabled."
-          : "Calendar conflict checking disabled."
+          : "Calendar conflict checking disabled.",
       );
     } catch {
       setMessage(connectionId, "Unable to update calendar settings.");
@@ -214,7 +234,7 @@ export default function CalendarSettingsClient({
 
   async function disconnect(connectionId: string) {
     const confirmed = window.confirm(
-      "Are you sure you want to disconnect this Google Calendar?"
+      "Are you sure you want to disconnect this Google Calendar?",
     );
 
     if (!confirmed) return;
@@ -232,15 +252,15 @@ export default function CalendarSettingsClient({
       if (!result.success) {
         setMessage(
           connectionId,
-          result.error ?? "Unable to disconnect this calendar."
+          result.error ?? "Unable to disconnect this calendar.",
         );
         return;
       }
 
       setConnections((previous) =>
         previous.filter(
-          (connection) => connection.id !== connectionId
-        )
+          (connection) => connection.id !== connectionId,
+        ),
       );
 
       setMessage(connectionId, "Calendar disconnected.");
@@ -255,7 +275,15 @@ export default function CalendarSettingsClient({
   }
 
   const enabledCount = connections.filter(
-    (connection) => connection.syncEnabled
+    (connection) => connection.syncEnabled,
+  ).length;
+
+  const healthyCount = connections.filter(
+    (connection) => getHealth(connection) === "HEALTHY",
+  ).length;
+
+  const errorCount = connections.filter(
+    (connection) => getHealth(connection) === "ERROR",
   ).length;
 
   if (connections.length === 0) {
@@ -275,7 +303,6 @@ export default function CalendarSettingsClient({
             prevent double bookings automatically.
           </p>
 
-          {/* OAuth requires a full-page browser redirect. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/api/calendar/google/connect"
@@ -300,7 +327,9 @@ export default function CalendarSettingsClient({
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <CalendarDays className="h-4 w-4" />
-            <span className="text-xs font-medium">Connected calendars</span>
+            <span className="text-xs font-medium">
+              Connected calendars
+            </span>
           </div>
           <p className="mt-3 text-2xl font-semibold tabular-nums">
             {connections.length}
@@ -310,7 +339,9 @@ export default function CalendarSettingsClient({
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <CheckCircle2 className="h-4 w-4" />
-            <span className="text-xs font-medium">Conflict checking</span>
+            <span className="text-xs font-medium">
+              Conflict checking
+            </span>
           </div>
           <p className="mt-3 text-2xl font-semibold tabular-nums">
             {enabledCount}
@@ -320,9 +351,18 @@ export default function CalendarSettingsClient({
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center gap-2 text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
-            <span className="text-xs font-medium">Connection status</span>
+            <span className="text-xs font-medium">
+              Healthy connections
+            </span>
           </div>
-          <p className="mt-3 text-lg font-semibold">Connected</p>
+          <p className="mt-3 text-2xl font-semibold tabular-nums">
+            {healthyCount}
+          </p>
+          {errorCount > 0 && (
+            <p className="mt-1 text-xs text-destructive">
+              {errorCount} connection(s) need attention
+            </p>
+          )}
         </div>
       </div>
 
@@ -338,6 +378,8 @@ export default function CalendarSettingsClient({
           const isSaving = savingCalendars[connection.id];
           const isUpdating = updatingSync[connection.id];
           const isDisconnecting = disconnecting[connection.id];
+
+          const health = getHealth(connection);
 
           return (
             <section
@@ -356,10 +398,31 @@ export default function CalendarSettingsClient({
                         Google Calendar
                       </h3>
 
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        Connected
-                      </span>
+                      {health === "HEALTHY" && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Healthy
+                        </span>
+                      )}
+
+                      {health === "ERROR" && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-destructive/20 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+                          <AlertCircle className="h-3 w-3" />
+                          Error
+                        </span>
+                      )}
+
+                      {health === "UNKNOWN" && (
+                        <span className="rounded-full border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                          Not tested
+                        </span>
+                      )}
+
+                      {health === "DISABLED" && (
+                        <span className="rounded-full border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                          Disabled
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-1 break-all text-sm text-muted-foreground">
@@ -393,6 +456,41 @@ export default function CalendarSettingsClient({
                   )}
                   {isDisconnecting ? "Disconnecting..." : "Disconnect"}
                 </button>
+              </div>
+
+              <div className="border-t bg-muted/20 p-5">
+                <h4 className="text-sm font-medium">
+                  Synchronization health
+                </h4>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border bg-card p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Last successful synchronization
+                    </p>
+                    <p className="mt-1 text-sm font-medium">
+                      {formatDate(connection.lastSuccessfulSyncAt)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border bg-card p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Last synchronization attempt
+                    </p>
+                    <p className="mt-1 text-sm font-medium">
+                      {formatDate(connection.lastSyncAttemptAt)}
+                    </p>
+                  </div>
+                </div>
+
+                {health === "ERROR" && connection.lastSyncError && (
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                    <p className="text-xs leading-5 text-destructive">
+                      {connection.lastSyncError}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="border-t">

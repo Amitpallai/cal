@@ -1,0 +1,660 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  REJECTED
+  COMPLETED
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum CalendarProvider {
+  GOOGLE
+  MICROSOFT
+}
+
+enum TeamRole {
+  OWNER
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
+enum TeamSchedulingMode {
+  ROUND_ROBIN
+  COLLECTIVE
+}
+
+enum TeamInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum WorkflowTrigger {
+  BOOKING_CREATED
+  BOOKING_CONFIRMED
+  BOOKING_REJECTED
+  BOOKING_CANCELLED
+  BOOKING_RESCHEDULED
+}
+
+enum WorkflowRunStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id          String  @id @default(cuid())
+  clerkUserId String  @unique
+  username    String  @unique
+  name        String?
+  email       String  @unique
+  image       String?
+  timezone    String  @default("UTC")
+
+  eventTypes           EventType[]
+  availability         Availability[]
+  schedules            Schedule[]
+  bookings             Booking[]                @relation("HostBookings")
+  calendarConnections  CalendarConnection[]
+  zoomConnection       ZoomConnection?
+  recurringSeries      RecurringBookingSeries[]
+  teamBookingHosts     TeamBookingHost[]
+  teamMemberships      TeamMember[]
+  ownedTeams           Team[]                   @relation("TeamOwner")
+  teamInvitations      TeamInvitation[]         @relation("TeamInvitationCreator")
+  workflows            Workflow[]
+  routingForms         RoutingForm[]
+  apiKeys              ApiKey[]
+  webhookSubscriptions WebhookSubscription[]
+  auditLogs AuditLog[] @relation("AuditLogActor")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Team {
+  id          String  @id @default(cuid())
+  name        String
+  slug        String  @unique
+  description String?
+  image       String?
+  isActive    Boolean @default(true)
+
+  ownerId String
+  owner   User   @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+auditLogs AuditLog[]
+  members     TeamMember[]
+  invitations TeamInvitation[]
+  teamEvents  TeamEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([isActive])
+}
+
+model TeamMember {
+  id       String   @id @default(cuid())
+  role     TeamRole @default(MEMBER)
+  isActive Boolean  @default(true)
+  joinedAt DateTime @default(now())
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamEvents TeamEventMember[]
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([teamId, userId])
+  @@index([userId, isActive])
+  @@index([teamId, role])
+}
+
+model TeamInvitation {
+  id         String               @id @default(cuid())
+  email      String
+  role       TeamRole             @default(MEMBER)
+  status     TeamInvitationStatus @default(PENDING)
+  tokenHash  String               @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  invitedById String
+  invitedBy   User   @relation("TeamInvitationCreator", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teamId, email, status])
+  @@index([expiresAt])
+}
+
+model Schedule {
+  id        String  @id @default(cuid())
+  name      String
+  isDefault Boolean @default(false)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  availability Availability[]
+  eventTypes   EventType[]
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  dateOverrides DateOverride[]
+
+  @@unique([userId, name])
+  @@index([userId, isDefault])
+}
+
+model EventType {
+  id          String  @id @default(cuid())
+  title       String
+  slug        String
+  description String?
+
+  duration             Int             @default(30)
+  bufferBeforeMinutes  Int             @default(0)
+  bufferAfterMinutes   Int             @default(0)
+  minimumNoticeMinutes Int             @default(60)
+  bookingWindowDays    Int             @default(60)
+  maxBookingsPerDay    Int             @default(0)
+  maxBookingsPerWeek   Int             @default(0)
+  questions            EventQuestion[]
+  allowRecurring       Boolean         @default(false)
+  maxOccurrences       Int             @default(12)
+
+  location        String?
+  meetingProvider String  @default("NONE")
+  isActive        Boolean @default(true)
+
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamEvent  TeamEvent?
+  scheduleId String?
+  schedule   Schedule?  @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+
+  bookings             Booking[]
+  routingFallbackForms RoutingForm[]            @relation("RoutingFallback")
+  routingSubmissions   RoutingSubmission[]      @relation("RoutingSubmissionDestination")
+  recurringSeries      RecurringBookingSeries[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, slug])
+  @@index([userId, isActive])
+  @@index([scheduleId])
+}
+
+model Availability {
+  id        String  @id @default(cuid())
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  isActive  Boolean @default(true)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  scheduleId String?
+  schedule   Schedule? @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, dayOfWeek])
+  @@index([scheduleId, dayOfWeek])
+}
+
+model Booking {
+  id        String        @id @default(cuid())
+  title     String
+  startTime DateTime
+  endTime   DateTime
+  status    BookingStatus @default(PENDING)
+
+  attendeeName         String
+  attendeeEmail        String
+  attendeeTimeZone     String
+  notes                String?
+  meetingUrl           String?
+  meetingProvider      String                  @default("NONE")
+  location             String?
+  manageTokenHash      String?                 @unique
+  manageTokenExpiresAt DateTime?
+  teamHosts            TeamBookingHost[]
+  hostId               String
+  host                 User                    @relation("HostBookings", fields: [hostId], references: [id], onDelete: Restrict)
+  calendarEvents       CalendarEventSync[]
+  zoomMeetingId        String?
+  eventTypeId          String
+  eventType            EventType               @relation(fields: [eventTypeId], references: [id], onDelete: Restrict)
+  questions            EventQuestion[]
+  recurrenceSeriesId   String?
+  recurrenceSeries     RecurringBookingSeries? @relation(fields: [recurrenceSeriesId], references: [id], onDelete: SetNull)
+  recurrenceIndex      Int?
+
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  bookingAnswers BookingAnswer[]
+
+  @@unique([recurrenceSeriesId, recurrenceIndex])
+  @@index([hostId, startTime])
+  @@index([eventTypeId, startTime])
+  @@index([attendeeEmail])
+  @@index([recurrenceSeriesId])
+}
+
+model RecurringBookingSeries {
+  id String @id @default(cuid())
+
+  frequency RecurrenceFrequency
+  interval  Int                 @default(1)
+  timezone  String
+
+  startTime       DateTime
+  endDate         DateTime?
+  occurrenceCount Int?
+
+  isActive Boolean @default(true)
+
+  hostId String
+  host   User   @relation(fields: [hostId], references: [id], onDelete: Restrict)
+
+  eventTypeId String
+  eventType   EventType @relation(fields: [eventTypeId], references: [id], onDelete: Restrict)
+
+  bookings Booking[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([hostId, isActive])
+  @@index([eventTypeId])
+  @@index([startTime])
+}
+
+model DateOverride {
+  id            String   @id @default(cuid())
+  date          DateTime @db.Date
+  isUnavailable Boolean  @default(false)
+  label         String?
+
+  scheduleId String
+  schedule   Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  timeSlots DateOverrideTime[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([scheduleId, date])
+  @@index([scheduleId, date])
+}
+
+model DateOverrideTime {
+  id        String @id @default(cuid())
+  startTime String
+  endTime   String
+
+  dateOverrideId String
+  dateOverride   DateOverride @relation(fields: [dateOverrideId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([dateOverrideId])
+}
+
+model CalendarConnection {
+  id                String           @id @default(cuid())
+  provider          CalendarProvider
+  providerAccountId String
+  email             String
+
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  accessTokenExpiresAt  DateTime?
+  scope                 String?
+
+  calendarId    String              @default("primary")
+  syncEnabled   Boolean             @default(true)
+  bookingEvents CalendarEventSync[]
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, provider, providerAccountId])
+  @@index([userId, provider])
+}
+
+model CalendarEventSync {
+  id String @id @default(cuid())
+
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  calendarConnectionId String
+  calendarConnection   CalendarConnection @relation(fields: [calendarConnectionId], references: [id], onDelete: Cascade)
+
+  calendarId      String
+  providerEventId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([bookingId, calendarConnectionId])
+  @@unique([calendarConnectionId, calendarId, providerEventId])
+  @@index([bookingId])
+  @@index([calendarConnectionId])
+}
+
+model EventQuestion {
+  id          String  @id @default(cuid())
+  label       String
+  description String?
+  type        String  @default("TEXT")
+  required    Boolean @default(false)
+  options     String?
+  sortOrder   Int     @default(0)
+  isActive    Boolean @default(true)
+
+  eventTypeId String
+  eventType   EventType @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+
+  answers BookingAnswer[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  bookingId String?
+
+  @@index([eventTypeId, sortOrder])
+}
+
+model BookingAnswer {
+  id            String @id @default(cuid())
+  questionLabel String
+  questionType  String
+  answer        String
+
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  questionId String?
+  question   EventQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([bookingId])
+  @@index([questionId])
+}
+
+model TeamEvent {
+  id             String             @id @default(cuid())
+  schedulingMode TeamSchedulingMode @default(ROUND_ROBIN)
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  eventTypeId String    @unique
+  eventType   EventType @relation(fields: [eventTypeId], references: [id], onDelete: Cascade)
+
+  members TeamEventMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teamId])
+}
+
+model TeamEventMember {
+  id String @id @default(cuid())
+
+  teamEventId String
+  teamEvent   TeamEvent @relation(fields: [teamEventId], references: [id], onDelete: Cascade)
+
+  teamMemberId String
+  teamMember   TeamMember @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([teamEventId, teamMemberId])
+  @@index([teamMemberId])
+}
+
+model TeamBookingHost {
+  id String @id @default(cuid())
+
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@unique([bookingId, userId])
+  @@index([userId])
+}
+
+model ZoomConnection {
+  id                    String    @id @default(cuid())
+  zoomUserId            String
+  email                 String
+  accessTokenEncrypted  String
+  refreshTokenEncrypted String
+  accessTokenExpiresAt  DateTime?
+  scope                 String?
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, zoomUserId])
+  @@index([zoomUserId])
+}
+
+model Workflow {
+  id                     String          @id @default(cuid())
+  name                   String
+  description            String?
+  trigger                WorkflowTrigger
+  webhookUrl             String
+  webhookSecretEncrypted String?
+  isActive               Boolean         @default(true)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  runs WorkflowRun[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, isActive])
+  @@index([trigger, isActive])
+}
+
+model WorkflowRun {
+  id             String            @id @default(cuid())
+  status         WorkflowRunStatus @default(PENDING)
+  bookingId      String?
+  idempotencyKey String            @unique
+  payload        Json
+  attempts       Int               @default(0)
+  responseStatus Int?
+  responseBody   String?           @db.Text
+  error          String?           @db.Text
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workflowId, createdAt])
+  @@index([status, createdAt])
+  @@index([bookingId])
+}
+
+model RoutingForm {
+  id          String  @id @default(cuid())
+  title       String
+  description String?
+  slug        String
+  isPublished Boolean @default(false)
+
+  // Form field definitions and conditional routing rules.
+  fields Json
+  rules  Json
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fallbackEventTypeId String?
+  fallbackEventType   EventType? @relation("RoutingFallback", fields: [fallbackEventTypeId], references: [id], onDelete: SetNull)
+
+  submissions RoutingSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, slug])
+  @@index([userId, isPublished])
+}
+
+model RoutingSubmission {
+  id           String  @id @default(cuid())
+  answers      Json
+  visitorName  String?
+  visitorEmail String?
+
+  formId String
+  form   RoutingForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  destinationEventTypeId String?
+  destinationEventType   EventType? @relation("RoutingSubmissionDestination", fields: [destinationEventTypeId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([formId, createdAt])
+  @@index([destinationEventTypeId])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  scopes     String[]  @default(["read"])
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, revokedAt])
+}
+
+model WebhookSubscription {
+  id              String   @id @default(cuid())
+  name            String
+  url             String
+  secretEncrypted String
+  events          String[]
+  isActive        Boolean  @default(true)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  deliveries WebhookDelivery[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+model WebhookDelivery {
+  id             String    @id @default(cuid())
+  event          String
+  status         String    @default("PENDING")
+  payload        Json
+  attempts       Int       @default(0)
+  responseStatus Int?
+  responseBody   String?   @db.Text
+  error          String?   @db.Text
+  deliveredAt    DateTime?
+  nextAttemptAt  DateTime?
+
+  subscriptionId String
+  subscription   WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subscriptionId, createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  entityType  String
+  entityId    String?
+  description String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  actorId String
+  actor   User   @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([teamId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+}

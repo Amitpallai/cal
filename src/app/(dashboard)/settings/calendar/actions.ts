@@ -1,4 +1,4 @@
-
+﻿
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -71,7 +71,15 @@ export async function setGoogleCalendarSync(
         userId: user.id,
         provider: "GOOGLE",
       },
-      data: { syncEnabled: parsed.data.enabled },
+      data: {
+        syncEnabled: parsed.data.enabled,
+        ...(parsed.data.enabled
+          ? {
+              syncStatus: "UNKNOWN",
+              lastSyncError: null,
+            }
+          : {}),
+      },
     });
 
     if (result.count === 0) {
@@ -114,3 +122,4 @@ export async function disconnectZoom() {
     };
   }
 }
+

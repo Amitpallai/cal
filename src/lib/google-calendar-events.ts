@@ -8,6 +8,9 @@ import {
 } from "@/lib/calendar-encryption";
 import { getGoogleOAuthClient } from "@/lib/google-oauth";
 
+const SYNC_ERROR_MESSAGE =
+  "Google Calendar event synchronization failed. Reconnect your Google Calendar if the problem continues.";
+
 function getGoogleEventId(bookingId: string, connectionId: string) {
   return (
     "b" +
@@ -15,6 +18,26 @@ function getGoogleEventId(bookingId: string, connectionId: string) {
       .update(`${bookingId}:${connectionId}`)
       .digest("hex")
   );
+}
+
+async function updateCalendarSyncHealth(
+  connectionId: string,
+  status: "HEALTHY" | "ERROR",
+) {
+  await prisma.calendarConnection.update({
+    where: { id: connectionId },
+    data: {
+      syncStatus: status,
+      ...(status === "HEALTHY"
+        ? {
+            lastSuccessfulSyncAt: new Date(),
+            lastSyncError: null,
+          }
+        : {
+            lastSyncError: SYNC_ERROR_MESSAGE,
+          }),
+    },
+  });
 }
 
 function extractMeetUrl(event: {
@@ -167,7 +190,6 @@ export async function syncConfirmedBookingToGoogle(bookingId: string) {
     return { synced: 0, failed: 0 };
   }
 
-  // Collect the primary host and every additional collective host.
   const participants = [
     {
       id: booking.host.id,
@@ -181,7 +203,6 @@ export async function syncConfirmedBookingToGoogle(bookingId: string) {
     })),
   ];
 
-  // Avoid duplicate calendars if a user appears more than once.
   const uniqueParticipants = [
     ...new Map(
       participants.map((participant) => [
@@ -204,14 +225,19 @@ export async function syncConfirmedBookingToGoogle(bookingId: string) {
   let meetingUrl = booking.meetingUrl;
 
   const wantsGoogleMeet = booking.meetingProvider === "GOOGLE_MEET";
-
-  // Only one calendar creates the shared Meet conference.
   const meetConnectionId = calendarTargets[0]?.connection.id;
 
   for (const target of calendarTargets) {
     const { connection, timezone } = target;
 
     try {
+      await prisma.calendarConnection.update({
+        where: { id: connection.id },
+        data: {
+          lastSyncAttemptAt: new Date(),
+        },
+      });
+
       const { oauthClient, calendarApi } =
         await getAuthorizedCalendar(connection);
 
@@ -339,6 +365,7 @@ export async function syncConfirmedBookingToGoogle(bookingId: string) {
       }
 
       await saveRefreshedTokens(connection.id, oauthClient);
+      await updateCalendarSyncHealth(connection.id, "HEALTHY");
 
       synced++;
     } catch (error) {
@@ -350,6 +377,15 @@ export async function syncConfirmedBookingToGoogle(bookingId: string) {
         userId: target.userId,
         error: error instanceof Error ? error.message : "Unknown error",
       });
+
+      await updateCalendarSyncHealth(connection.id, "ERROR").catch(
+        (healthError) =>
+          console.error(
+            "Failed to update calendar health:",
+            connection.id,
+            healthError,
+          ),
+      );
     }
   }
 
@@ -372,7 +408,16 @@ export async function deleteBookingGoogleCalendarEvents(bookingId: string) {
   let failed = 0;
 
   for (const mapping of mappings) {
+    const connectionId = mapping.calendarConnectionId;
+
     try {
+      await prisma.calendarConnection.update({
+        where: { id: connectionId },
+        data: {
+          lastSyncAttemptAt: new Date(),
+        },
+      });
+
       const { oauthClient, calendarApi } = await getAuthorizedCalendar(
         mapping.calendarConnection,
       );
@@ -395,10 +440,8 @@ export async function deleteBookingGoogleCalendarEvents(bookingId: string) {
         where: { id: mapping.id },
       });
 
-      await saveRefreshedTokens(
-        mapping.calendarConnectionId,
-        oauthClient,
-      );
+      await saveRefreshedTokens(connectionId, oauthClient);
+      await updateCalendarSyncHealth(connectionId, "HEALTHY");
 
       deleted++;
     } catch (error) {
@@ -406,9 +449,18 @@ export async function deleteBookingGoogleCalendarEvents(bookingId: string) {
 
       console.error("Google event deletion failed:", {
         bookingId,
-        connectionId: mapping.calendarConnectionId,
+        connectionId,
         error: error instanceof Error ? error.message : "Unknown error",
       });
+
+      await updateCalendarSyncHealth(connectionId, "ERROR").catch(
+        (healthError) =>
+          console.error(
+            "Failed to update calendar health:",
+            connectionId,
+            healthError,
+          ),
+      );
     }
   }
 

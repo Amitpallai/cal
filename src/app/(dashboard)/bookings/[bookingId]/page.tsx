@@ -135,6 +135,19 @@ async function BookingDetailsContent({ params }: PageProps) {
           answer: true,
         },
       },
+      activities: {
+        orderBy: {
+          createdAt: "desc",
+        },
+        select: {
+          action: true,
+          actorType: true,
+          description: true,
+          oldStartTime: true,
+          newStartTime: true,
+          createdAt: true,
+        },
+      },
     },
   });
 
@@ -405,8 +418,47 @@ async function BookingDetailsContent({ params }: PageProps) {
               )}
             </Section>
           </section>
-        </div>
 
+          {/* Booking activity timeline */}
+          <section className="rounded-xl border bg-card p-5 sm:p-6">
+            <Section
+              icon={<Clock className="h-4 w-4" />}
+              title="Booking activity"
+              description="A history of changes and actions for this appointment."
+            >
+              {booking.activities.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                  No activity has been recorded yet.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {booking.activities.map((activity) => (
+                    <div key={`${activity.createdAt.toISOString()}-${activity.action}`} className="flex gap-3">
+                      <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">
+                          {activity.description || activity.action.replaceAll("_", " ")}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {activity.actorType.toLowerCase()} Â· {new Intl.DateTimeFormat("en-IN", {
+                            timeZone: timezone,
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }).format(activity.createdAt)}
+                        </p>
+                        {activity.oldStartTime && activity.newStartTime && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {timeFormatter.format(activity.oldStartTime)} → {timeFormatter.format(activity.newStartTime)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Section>
+          </section>
+        </div>
         {/* Right sidebar */}
         <aside className="space-y-5">
           {/* Booking reference */}

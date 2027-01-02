@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -39,7 +39,7 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
         FOR UPDATE
       `;
 
-      return tx.booking.updateMany({
+      const updated = await tx.booking.updateMany({
         where: {
           id: bookingId,
           hostId: user.id,
@@ -48,6 +48,20 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
         },
         data: { status: "CANCELLED" },
       });
+
+      if (updated.count > 0) {
+        await tx.bookingActivity.create({
+          data: {
+            bookingId,
+            action: "CANCELLED",
+            actorType: "HOST",
+            actorUserId: user.id,
+            description: "Booking cancelled by host.",
+          },
+        });
+      }
+
+      return updated;
     });
 
     if (result.count === 0) {
@@ -155,6 +169,18 @@ export async function cancelRecurringSeries(
         },
       });
 
+      if (bookingsToCancel.length > 0) {
+        await tx.bookingActivity.createMany({
+          data: bookingsToCancel.map((booking) => ({
+            bookingId: booking.id,
+            action: "CANCELLED",
+            actorType: "HOST",
+            actorUserId: user.id,
+            description: "Recurring booking cancelled by host.",
+          })),
+        });
+      }
+
       await tx.recurringBookingSeries.update({
         where: { id: series.id },
         data: { isActive: false },
@@ -226,7 +252,7 @@ export async function confirmBooking(bookingId: string): Promise<ActionResult> {
         FOR UPDATE
       `;
 
-      return tx.booking.updateMany({
+      const updated = await tx.booking.updateMany({
         where: {
           id: bookingId,
           hostId: user.id,
@@ -235,6 +261,20 @@ export async function confirmBooking(bookingId: string): Promise<ActionResult> {
         },
         data: { status: "CONFIRMED" },
       });
+
+      if (updated.count > 0) {
+        await tx.bookingActivity.create({
+          data: {
+            bookingId,
+            action: "CONFIRMED",
+            actorType: "HOST",
+            actorUserId: user.id,
+            description: "Booking confirmed by host.",
+          },
+        });
+      }
+
+      return updated;
     });
 
     if (result.count === 0) {
@@ -287,7 +327,7 @@ export async function rejectBooking(bookingId: string): Promise<ActionResult> {
         FOR UPDATE
       `;
 
-      return tx.booking.updateMany({
+      const updated = await tx.booking.updateMany({
         where: {
           id: bookingId,
           hostId: user.id,
@@ -296,6 +336,20 @@ export async function rejectBooking(bookingId: string): Promise<ActionResult> {
         },
         data: { status: "REJECTED" },
       });
+
+      if (updated.count > 0) {
+        await tx.bookingActivity.create({
+          data: {
+            bookingId,
+            action: "REJECTED",
+            actorType: "HOST",
+            actorUserId: user.id,
+            description: "Booking rejected by host.",
+          },
+        });
+      }
+
+      return updated;
     });
 
     if (result.count === 0) {
@@ -432,6 +486,7 @@ export async function rescheduleBooking(
         },
         select: {
           id: true,
+          startTime: true,
           eventType: {
             select: {
               bufferBeforeMinutes: true,
@@ -505,6 +560,18 @@ export async function rescheduleBooking(
         },
       });
 
+      await tx.bookingActivity.create({
+        data: {
+          bookingId: booking.id,
+          action: "RESCHEDULED",
+          actorType: "HOST",
+          actorUserId: user.id,
+          description: "Booking rescheduled by host.",
+          oldStartTime: currentBooking.startTime,
+          newStartTime: startTime,
+        },
+      });
+
       return { success: true as const };
     });
 
@@ -539,6 +606,10 @@ export async function rescheduleBooking(
     };
   }
 }
+
+
+
+
 
 
 

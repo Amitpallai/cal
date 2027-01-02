@@ -13,7 +13,18 @@ type GetAvailableSlotsInput = {
   eventSlug: string;
   days?: number;
   excludeBookingId?: string;
+  onDiagnostic?: (reason: AvailabilityDiagnosticReason, date?: string, blockedSlot?: boolean) => void;
 };
+
+export type AvailabilityDiagnosticReason =
+  | "booking_limit"
+  | "date_unavailable"
+  | "no_working_hours"
+  | "minimum_notice"
+  | "booking_conflict"
+  | "calendar_conflict"
+  | "no_schedule"
+  | "event_not_found";
 
 export type AvailableSlot = {
   startTime: string;
@@ -47,6 +58,13 @@ type BusyInterval = {
   start: Date;
   end: Date;
 };
+
+export class AvailabilityCalendarError extends Error {
+  constructor() {
+    super("Unable to check Google Calendar availability.");
+    this.name = "AvailabilityCalendarError";
+  }
+}
 
 function getLocalDate(date: Date, timezone: string) {
   return formatInTimeZone(date, timezone, "yyyy-MM-dd");
@@ -136,6 +154,7 @@ export async function getAvailableSlots({
   eventSlug,
   days = 30,
   excludeBookingId,
+  onDiagnostic,
 }: GetAvailableSlotsInput): Promise<AvailableSlot[]> {
   const event = await prisma.eventType.findFirst({
     where: {
@@ -162,7 +181,10 @@ export async function getAvailableSlots({
     },
   });
 
-  if (!event) return [];
+  if (!event) {
+    onDiagnostic?.("no_schedule");
+    return [];
+  }
 
   let scheduleId = event.scheduleId;
 
@@ -175,7 +197,10 @@ export async function getAvailableSlots({
       select: { id: true },
     });
 
-    if (!defaultSchedule) return [];
+    if (!defaultSchedule) {
+      onDiagnostic?.("no_schedule");
+      return [];
+    }
 
     scheduleId = defaultSchedule.id;
   }
@@ -331,12 +356,13 @@ export async function getAvailableSlots({
       new Date(queryStart.getTime() - 24 * 60 * 60_000),
       new Date(queryEnd.getTime() + 24 * 60 * 60_000),
     );
-  } catch (error) {
+    } catch (error) {
     console.error(
       "Unable to check Google Calendar availability:",
       error,
     );
-    return [];
+
+    throw new AvailabilityCalendarError();
   }
 
   const availabilityByDay = new Map<number, TimeWindow[]>();
@@ -384,18 +410,25 @@ export async function getAvailableSlots({
       (event.maxBookingsPerWeek > 0 &&
         weeklyCount >= event.maxBookingsPerWeek)
     ) {
+      onDiagnostic?.("booking_limit", date);
       continue;
     }
 
     const override = overridesByDate.get(date);
 
     if (override?.isUnavailable) {
+      onDiagnostic?.("date_unavailable", date);
       continue;
     }
 
     const dailyAvailability: TimeWindow[] = override
       ? override.timeSlots
       : availabilityByDay.get(dayOfWeek) || [];
+
+    if (dailyAvailability.length === 0) {
+      onDiagnostic?.("no_working_hours", date);
+      continue;
+    }
 
     for (const item of dailyAvailability) {
       const startMinutes = timeToMinutes(item.startTime);
@@ -428,9 +461,13 @@ export async function getAvailableSlots({
         if (
           !Number.isFinite(startTime.getTime()) ||
           !Number.isFinite(endTime.getTime()) ||
-          endTime <= startTime ||
-          startTime < minimumStartTime
+          endTime <= startTime
         ) {
+          continue;
+        }
+
+        if (startTime < minimumStartTime) {
+          onDiagnostic?.("minimum_notice", date, true);
           continue;
         }
 
@@ -443,6 +480,7 @@ export async function getAvailableSlots({
             bookings,
           )
         ) {
+          onDiagnostic?.("booking_conflict", date, true);
           continue;
         }
 
@@ -455,6 +493,7 @@ export async function getAvailableSlots({
             externalBusyTimes,
           )
         ) {
+          onDiagnostic?.("calendar_conflict", date, true);
           continue;
         }
 

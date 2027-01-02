@@ -417,6 +417,13 @@ export async function createBooking(
           eventTypeId: event.id,
           manageTokenHash: managementToken.tokenHash,
           manageTokenExpiresAt: managementToken.expiresAt,
+          activities: {
+            create: {
+              action: "CREATED",
+              actorType: "ATTENDEE",
+              description: "Booking created by attendee.",
+            },
+          },
           bookingAnswers: {
             create: normalizedAnswers.map((answer) => ({
               questionId: answer.questionId,
@@ -489,6 +496,7 @@ export async function createBooking(
     };
   }
 }
+
 
 
 

@@ -84,6 +84,7 @@ model User {
   apiKeys              ApiKey[]
   webhookSubscriptions WebhookSubscription[]
   auditLogs AuditLog[] @relation("AuditLogActor")
+  bookingActivities BookingActivity[] @relation("BookingActivityActor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -263,12 +264,32 @@ model Booking {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   bookingAnswers BookingAnswer[]
+  activities BookingActivity[]
 
   @@unique([recurrenceSeriesId, recurrenceIndex])
   @@index([hostId, startTime])
   @@index([eventTypeId, startTime])
   @@index([attendeeEmail])
   @@index([recurrenceSeriesId])
+}
+model BookingActivity {
+  id           String   @id @default(cuid())
+  action       String
+  actorType    String   @default("SYSTEM")
+  description  String?
+  metadata     Json?
+  oldStartTime DateTime?
+  newStartTime DateTime?
+  createdAt    DateTime @default(now())
+
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  actorUserId String?
+  actorUser   User? @relation("BookingActivityActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, createdAt])
+  @@index([actorUserId, createdAt])
 }
 
 model RecurringBookingSeries {
@@ -343,7 +364,11 @@ model CalendarConnection {
   scope                 String?
 
   calendarId    String              @default("primary")
-  syncEnabled   Boolean             @default(true)
+  syncEnabled          Boolean             @default(true)
+  syncStatus           String              @default("UNKNOWN")
+  lastSyncAttemptAt    DateTime?
+  lastSuccessfulSyncAt DateTime?
+  lastSyncError        String?
   bookingEvents CalendarEventSync[]
   userId        String
   user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)

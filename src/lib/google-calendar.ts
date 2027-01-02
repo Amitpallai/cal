@@ -1,13 +1,19 @@
 
 import { google } from "googleapis";
 import { prisma } from "@/lib/prisma";
-import { decryptCalendarToken, encryptCalendarToken } from "@/lib/calendar-encryption";
-import { getGoogleOAuthClient } from "../lib/google-oauth";
+import {
+  decryptCalendarToken,
+  encryptCalendarToken,
+} from "@/lib/calendar-encryption";
+import { getGoogleOAuthClient } from "@/lib/google-oauth";
 
 export type BusyInterval = {
   start: Date;
   end: Date;
 };
+
+const SYNC_ERROR_MESSAGE =
+  "Google Calendar availability check failed. Reconnect your Google Calendar if the problem continues.";
 
 export async function getGoogleCalendarBusyTimes(
   userId: string,
@@ -25,60 +31,105 @@ export async function getGoogleCalendarBusyTimes(
   const allBusyTimes: BusyInterval[] = [];
 
   for (const connection of connections) {
-    if (!connection.refreshTokenEncrypted) continue;
-
-    const oauthClient = getGoogleOAuthClient();
-
-    oauthClient.setCredentials({
-      refresh_token: decryptCalendarToken(
-        connection.refreshTokenEncrypted,
-      ),
-      access_token: connection.accessTokenEncrypted
-        ? decryptCalendarToken(connection.accessTokenEncrypted)
-        : undefined,
-      expiry_date: connection.accessTokenExpiresAt?.getTime(),
-    });
-
-    const calendar = google.calendar({
-      version: "v3",
-      auth: oauthClient,
-    });
-
-    const response = await calendar.freebusy.query({
-      requestBody: {
-        timeMin: start.toISOString(),
-        timeMax: end.toISOString(),
-        items: [{ id: connection.calendarId }],
+    await prisma.calendarConnection.update({
+      where: { id: connection.id },
+      data: {
+        lastSyncAttemptAt: new Date(),
       },
     });
 
-    const busy =
-      response.data.calendars?.[connection.calendarId]?.busy ?? [];
+    try {
+      if (!connection.refreshTokenEncrypted) {
+        throw new Error("Google refresh token is missing.");
+      }
 
-    for (const interval of busy) {
-      if (!interval.start || !interval.end) continue;
+      const oauthClient = getGoogleOAuthClient();
 
-      allBusyTimes.push({
-        start: new Date(interval.start),
-        end: new Date(interval.end),
+      oauthClient.setCredentials({
+        refresh_token: decryptCalendarToken(
+          connection.refreshTokenEncrypted,
+        ),
+        access_token: connection.accessTokenEncrypted
+          ? decryptCalendarToken(connection.accessTokenEncrypted)
+          : undefined,
+        expiry_date: connection.accessTokenExpiresAt?.getTime(),
       });
-    }
 
-    // Persist refreshed credentials when Google refreshes the access token.
-    const credentials = oauthClient.credentials;
+      const calendar = google.calendar({
+        version: "v3",
+        auth: oauthClient,
+      });
 
-    if (credentials.access_token) {
+      const response = await calendar.freebusy.query({
+        requestBody: {
+          timeMin: start.toISOString(),
+          timeMax: end.toISOString(),
+          items: [{ id: connection.calendarId }],
+        },
+      });
+
+      const calendarResult =
+        response.data.calendars?.[connection.calendarId];
+
+      if (calendarResult?.errors?.length) {
+        throw new Error("Google Calendar returned availability errors.");
+      }
+
+      const busy = calendarResult?.busy ?? [];
+
+      for (const interval of busy) {
+        if (!interval.start || !interval.end) continue;
+
+        allBusyTimes.push({
+          start: new Date(interval.start),
+          end: new Date(interval.end),
+        });
+      }
+
+      const credentials = oauthClient.credentials;
+
       await prisma.calendarConnection.update({
         where: { id: connection.id },
         data: {
-          accessTokenEncrypted: encryptCalendarToken(
-            credentials.access_token,
-          ),
-          accessTokenExpiresAt: credentials.expiry_date
-            ? new Date(credentials.expiry_date)
-            : null,
+          syncStatus: "HEALTHY",
+          lastSuccessfulSyncAt: new Date(),
+          lastSyncError: null,
+          ...(credentials.access_token
+            ? {
+                accessTokenEncrypted: encryptCalendarToken(
+                  credentials.access_token,
+                ),
+                accessTokenExpiresAt: credentials.expiry_date
+                  ? new Date(credentials.expiry_date)
+                  : null,
+              }
+            : {}),
         },
       });
+    } catch (error) {
+      console.error(
+        "Google Calendar availability check failed:",
+        connection.id,
+        error,
+      );
+
+      try {
+        await prisma.calendarConnection.update({
+          where: { id: connection.id },
+          data: {
+            syncStatus: "ERROR",
+            lastSyncError: SYNC_ERROR_MESSAGE,
+          },
+        });
+      } catch (healthError) {
+        console.error(
+          "Failed to save Google Calendar sync health:",
+          connection.id,
+          healthError,
+        );
+      }
+
+      throw error;
     }
   }
 

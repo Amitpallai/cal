@@ -1,4 +1,4 @@
-
+﻿
 "use server";
 
 import { z } from "zod";
@@ -249,6 +249,17 @@ export async function cancelBookingWithToken(
         data: { status: "CANCELLED" },
       });
 
+      if (updated.count > 0) {
+        await tx.bookingActivity.create({
+          data: {
+            bookingId: booking.id,
+            action: "CANCELLED",
+            actorType: "ATTENDEE",
+            description: "Booking cancelled by attendee.",
+          },
+        });
+      }
+
       return updated.count;
     });
 
@@ -444,6 +455,7 @@ export async function rescheduleBookingWithToken(input: {
         },
         select: {
           id: true,
+          startTime: true,
           eventType: {
             select: {
               bufferBeforeMinutes: true,
@@ -519,6 +531,17 @@ export async function rescheduleBookingWithToken(input: {
         data: { startTime, endTime },
       });
 
+      await tx.bookingActivity.create({
+        data: {
+          bookingId: booking.id,
+          action: "RESCHEDULED",
+          actorType: "ATTENDEE",
+          description: "Booking rescheduled by attendee.",
+          oldStartTime: currentBooking.startTime,
+          newStartTime: startTime,
+        },
+      });
+
       return { success: true as const };
     });
 
@@ -549,6 +572,8 @@ export async function rescheduleBookingWithToken(input: {
     };
   }
 }
+
+
 
 
 

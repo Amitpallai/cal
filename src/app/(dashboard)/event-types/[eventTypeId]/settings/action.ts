@@ -6,6 +6,11 @@ import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDbUser } from "@/lib/auth";
+import {
+  getAvailableSlots,
+  AvailabilityCalendarError,
+  type AvailabilityDiagnosticReason,
+} from "@/lib/availability";
 
 const settingsSchema = z.object({
   eventTypeId: z.string().min(1).max(100),
@@ -116,6 +121,103 @@ export async function updateEventSettings(input: unknown) {
     return {
       success: false as const,
       error: "Unable to save event settings.",
+    };
+  }
+}
+
+const diagnosticReasons: AvailabilityDiagnosticReason[] = [
+  "booking_limit",
+  "date_unavailable",
+  "no_working_hours",
+  "minimum_notice",
+  "booking_conflict",
+  "calendar_conflict",
+  "no_schedule",
+  "event_not_found",
+];
+
+export async function getEventAvailabilityDiagnostics(
+  eventTypeId: string,
+) {
+  const user = await getOrCreateDbUser();
+
+  if (!user) {
+    return {
+      success: false as const,
+      error: "Please sign in again.",
+    };
+  }
+
+  try {
+    const event = await prisma.eventType.findFirst({
+      where: {
+        id: eventTypeId,
+        userId: user.id,
+      },
+      select: {
+        slug: true,
+        user: {
+          select: {
+            username: true,
+          },
+        },
+      },
+    });
+
+    if (!event || !event.user.username) {
+      return {
+        success: false as const,
+        error: "Event type not found.",
+      };
+    }
+
+    const diagnostics = Object.fromEntries(
+      diagnosticReasons.map((reason) => [
+        reason,
+        { dates: [] as string[], blockedSlots: 0, occurrences: 0 },
+      ]),
+    ) as Record<
+      AvailabilityDiagnosticReason,
+      { dates: string[]; blockedSlots: number; occurrences: number }
+    >;
+
+    const slots = await getAvailableSlots({
+      username: event.user.username,
+      eventSlug: event.slug,
+      days: 30,
+      onDiagnostic: (reason, date, blockedSlot) => {
+        const item = diagnostics[reason];
+        item.occurrences += 1;
+
+        if (date && !item.dates.includes(date)) {
+          item.dates.push(date);
+        }
+
+        if (blockedSlot) {
+          item.blockedSlots += 1;
+        }
+      },
+    });
+
+    return {
+      success: true as const,
+      slotsFound: slots.length,
+      diagnostics,
+    };
+  } catch (error) {
+    if (error instanceof AvailabilityCalendarError) {
+      return {
+        success: false as const,
+        error:
+          "Calendar availability could not be checked. Check your calendar connection and try again.",
+      };
+    }
+
+    console.error("Availability diagnostics error:", error);
+
+    return {
+      success: false as const,
+      error: "Unable to run availability diagnostics.",
     };
   }
 }
